@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const path = require('path');
 
-const JWT_SECRET = process.env.JWT_SECRET || crypto.createHash('sha256').update('poketstar_pos_sec_key_2026').digest('hex');
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 
 // Zero-dependency in-memory rate limiter factory
 function createRateLimiter({ windowMs = 60000, max = 100, message = {} }) {

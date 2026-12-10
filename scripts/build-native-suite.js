@@ -163,12 +163,25 @@ function main() {
   }
 
   // 8. Build Portable ZIP Package
+  console.log('\n[STEP] Invoking C++ Native Engine Packager...');
+  try {
+    require('./build-native-cpp.js');
+  } catch (cppErr) {
+    console.warn('[WARN] C++ build warning:', cppErr.message);
+  }
+
   console.log('\n[STEP] Packaging PoketStar-POS-Portable.zip...');
   const zipFiles = [
     { src: 'PoketStar-POS-32bit.exe', dest: 'PoketStar-POS-32bit.exe' },
     { src: 'PoketStar-POS-64bit.exe', dest: 'PoketStar-POS-64bit.exe' },
     { src: 'PoketStar-POS.exe', dest: 'PoketStar-POS.exe' },
     { src: 'Start-POS-Desktop.bat', dest: 'Start-POS-Desktop.bat' },
+    { src: 'compile-cpp.bat', dest: 'compile-cpp.bat' },
+    { src: 'PoketStar-POS-CPP-Engine.zip', dest: 'PoketStar-POS-CPP-Engine.zip' },
+    { src: 'CPP_NATIVE_ENGINE.md', dest: 'CPP_NATIVE_ENGINE.md' },
+    { src: 'src_native/main.cpp', dest: 'src_native/main.cpp' },
+    { src: 'src_native/pos_engine.hpp', dest: 'src_native/pos_engine.hpp' },
+    { src: 'src_native/CMakeLists.txt', dest: 'src_native/CMakeLists.txt' },
     { src: 'app.ico', dest: 'app.ico' },
     { src: 'favicon.ico', dest: 'favicon.ico' },
     { src: 'pwa-512x512.png', dest: 'pwa-512x512.png' },

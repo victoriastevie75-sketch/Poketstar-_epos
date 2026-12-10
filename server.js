@@ -422,20 +422,33 @@ app.get(['/download/zip', '/download/portable', '/download/PoketStar-POS-Portabl
   res.status(404).json({ error: 'Portable ZIP package not found. Please run build:exe.' });
 });
 
+// C++ Native Engine Project & Source Download Route
+app.get(['/download/cpp', '/download/cpp-zip', '/download/PoketStar-POS-CPP-Engine.zip', '/api/download/cpp'], (req, res) => {
+  const cppZipPath = findExePath('PoketStar-POS-CPP-Engine.zip');
+  if (cppZipPath) {
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+    return res.download(cppZipPath, 'PoketStar-POS-CPP-Engine.zip');
+  }
+  res.status(404).json({ error: 'C++ Native Engine package not found.' });
+});
+
 // Binary Information Endpoint
 app.get('/api/download/info', (req, res) => {
   const p32 = findExePath('PoketStar-POS-32bit.exe');
   const p64 = findExePath('PoketStar-POS-64bit.exe');
   const pUni = findExePath('PoketStar-POS.exe');
   const pZip = findExePath('PoketStar-POS-Portable.zip');
+  const pCppZip = findExePath('PoketStar-POS-CPP-Engine.zip');
 
   const stat32 = p32 ? fs.statSync(p32) : null;
   const stat64 = p64 ? fs.statSync(p64) : null;
   const statUni = pUni ? fs.statSync(pUni) : null;
   const statZip = pZip ? fs.statSync(pZip) : null;
+  const statCppZip = pCppZip ? fs.statSync(pCppZip) : null;
 
   res.json({
-    available: Boolean(stat32 || stat64 || statUni || statZip),
+    available: Boolean(stat32 || stat64 || statUni || statZip || statCppZip),
     lastSyncedAt: lastExeSyncResult ? lastExeSyncResult.updatedAt : new Date().toISOString(),
     universal: {
       filename: 'PoketStar-POS.exe',
@@ -467,6 +480,14 @@ app.get('/api/download/info', (req, res) => {
       mtime: statZip ? statZip.mtime.toISOString() : null,
       downloadUrl: '/download/PoketStar-POS-Portable.zip',
       desc: 'Complete Windows Portable Suite (Executables + Batch Launcher + Offline HTML + Catalog)'
+    },
+    cppEngine: {
+      filename: 'PoketStar-POS-CPP-Engine.zip',
+      available: Boolean(statCppZip),
+      sizeMB: statCppZip ? `${(statCppZip.size / (1024 * 1024)).toFixed(2)} MB` : null,
+      mtime: statCppZip ? statCppZip.mtime.toISOString() : null,
+      downloadUrl: '/download/cpp',
+      desc: 'C++ Native Win32 / C++20 Project & Source (Visual Studio MSVC / MinGW / CMake)'
     }
   });
 });

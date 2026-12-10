@@ -263,7 +263,7 @@ function createOrganization(payload) {
     receiptFooter: newOrg.receiptFooter,
     autoPrint: false,
     soundEnabled: true,
-    theme: 'emerald'
+    theme: 'dark'
   };
   fs.writeFileSync(path.join(newOrgDir, 'settings.json'), JSON.stringify(defaultSettings, null, 2), 'utf8');
 
@@ -507,7 +507,7 @@ function getOrgSettings(orgId) {
     receiptFooter: org.receiptFooter || 'Thank you for your business! Powered by Poket Star EPOS',
     autoPrint: false,
     soundEnabled: true,
-    theme: 'emerald'
+    theme: 'dark'
   };
 
   if (fs.existsSync(filePath)) {

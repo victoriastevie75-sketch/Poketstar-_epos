@@ -44,7 +44,7 @@
     "jsonwebtoken": "^9.0.2"
   },
   "devDependencies": {
-    "adm-zip": "^3.0.0",
+    "adm-zip": "^0.5.16",
     "jest": "^29.7.0",
     "pkg": "^5.8.1",
     "postject": "^1.0.0-alpha.6"

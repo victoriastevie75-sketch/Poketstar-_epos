@@ -3,10 +3,11 @@ const router = express.Router();
 const fs = require('fs');
 const path = require('path');
 const { authLimiter, sanitizeString, generateSecureToken, verifySecureToken } = require('../middleware/security');
+const { getOrgUsers, saveOrgUsers } = require('../services/tenant.service');
 
 const usersFilePath = path.join(__dirname, '../../users.json');
 
-function getUsers() {
+function getRootUsers() {
   try {
     if (fs.existsSync(usersFilePath)) {
       const data = fs.readFileSync(usersFilePath, 'utf8');
@@ -30,31 +31,84 @@ function getUsers() {
   ];
 }
 
+function buildCookieOptions(req, maxAge) {
+  const isHttps = Boolean(
+    req.secure ||
+    (req.headers['x-forwarded-proto'] && String(req.headers['x-forwarded-proto']).includes('https'))
+  );
+  const opts = {
+    maxAge,
+    httpOnly: true,
+    path: '/',
+    sameSite: isHttps ? 'none' : 'lax',
+    secure: isHttps
+  };
+  if (isHttps) {
+    opts.partitioned = true;
+  }
+  return opts;
+}
+
 /**
  * Authentication Routes
- * Handles user login, logout, and session verification with brute-force defense
+ * Handles user login, logout, safe operator listing, and session verification with brute-force defense
  */
 
+router.get('/operators', (req, res) => {
+  const orgId = req.orgId || 'default';
+  const orgUsers = getOrgUsers(orgId);
+  const rootUsers = getRootUsers();
+  const merged = new Map();
+  [...rootUsers, ...orgUsers].forEach(u => {
+    if (u && u.username) {
+      merged.set(String(u.username).toLowerCase(), {
+        id: u.id,
+        username: u.username,
+        name: u.name || u.username,
+        role: u.role || 'cashier',
+        tillId: u.tillId || 'Till-01',
+        status: u.status || 'active'
+      });
+    }
+  });
+  res.json({
+    status: 'success',
+    organizationId: orgId,
+    operators: Array.from(merged.values())
+  });
+});
+
 router.post('/login', authLimiter, (req, res) => {
-  const { username, name, password, pin } = req.body;
+  const { username, name, password, pin, tillId } = req.body || {};
   const rawId = username || name || '';
-  const identifier = sanitizeString(rawId, 50).toLowerCase();
+  const identifier = sanitizeString(String(rawId), 50).toLowerCase();
   const secret = (password !== undefined ? password : pin !== undefined ? pin : '').toString().trim();
-  
+  const requestedTill = tillId ? sanitizeString(String(tillId), 30) : '';
+  const orgId = req.orgId || 'default';
+
   if (!identifier || !secret) {
-    return res.status(400).json({ 
-      error: 'Username/Name and Password/PIN are required' 
+    return res.status(400).json({
+      error: 'Operator username and security PIN/password are required.'
     });
   }
 
-  const users = getUsers();
-  const matchedUser = users.find(u => {
+  const orgUsers = getOrgUsers(orgId);
+  const rootUsers = getRootUsers();
+
+  const findMatch = (list) => list.find(u => {
     const uName = (u.name || '').toLowerCase();
     const uUsername = (u.username || '').toLowerCase();
     const isIdMatch = uUsername === identifier || uName === identifier;
     const isSecretMatch = String(u.pin || u.password || '').trim() === secret;
     return isIdMatch && isSecretMatch;
   });
+
+  let matchedInOrg = true;
+  let matchedUser = findMatch(orgUsers);
+  if (!matchedUser) {
+    matchedInOrg = false;
+    matchedUser = findMatch(rootUsers);
+  }
 
   if (!matchedUser) {
     return res.status(401).json({
@@ -68,10 +122,18 @@ router.post('/login', authLimiter, (req, res) => {
     });
   }
 
-  // Update last login timestamp
+  // Update last login timestamp and till assignment if selected
   matchedUser.lastLogin = new Date().toISOString();
+  if (requestedTill) {
+    matchedUser.tillId = requestedTill;
+  }
+
   try {
-    fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf8');
+    if (matchedInOrg) {
+      saveOrgUsers(orgId, orgUsers);
+    } else {
+      fs.writeFileSync(usersFilePath, JSON.stringify(rootUsers, null, 2), 'utf8');
+    }
   } catch (e) {}
 
   const userPayload = {
@@ -79,22 +141,16 @@ router.post('/login', authLimiter, (req, res) => {
     username: matchedUser.username,
     name: matchedUser.name,
     role: matchedUser.role,
-    tillId: matchedUser.tillId || 'Till-01',
+    tillId: requestedTill || matchedUser.tillId || 'Till-01',
+    organizationId: orgId,
     permissions: matchedUser.permissions || ['sales'],
     loginTime: matchedUser.lastLogin
   };
 
   const secureToken = generateSecureToken(userPayload);
 
-  // Set secure auth cookie
   try {
-    res.cookie('pos_auth_token', secureToken, {
-      maxAge: 24 * 60 * 60 * 1000,
-      sameSite: 'none',
-      secure: true,
-      httpOnly: false, // allow client JS access for offline state sync
-      path: '/'
-    });
+    res.cookie('pos_auth_token', secureToken, buildCookieOptions(req, 24 * 60 * 60 * 1000));
   } catch (e) {}
 
   res.json({
@@ -107,12 +163,7 @@ router.post('/login', authLimiter, (req, res) => {
 
 router.post('/logout', (req, res) => {
   try {
-    res.cookie('pos_auth_token', '', {
-      maxAge: 0,
-      sameSite: 'none',
-      secure: true,
-      path: '/'
-    });
+    res.cookie('pos_auth_token', '', buildCookieOptions(req, 0));
   } catch (e) {}
 
   res.json({

@@ -94,7 +94,7 @@
                         localStorage.setItem('pos_voided_sales', JSON.stringify(embedded.voidedSales));
                     }
                     if (embedded.theme) {
-                        localStorage.setItem('pos_theme', embedded.theme);
+                        localStorage.setItem('pos_theme', (embedded.theme === 'white' || embedded.theme === 'light') ? 'white' : 'dark');
                     }
                     if (embedded.activePrinterDriverId) {
                         localStorage.setItem('pos_active_driver_id', embedded.activePrinterDriverId);
@@ -365,7 +365,7 @@
             selectedPaymentMethod: 'cash',
             currentCategory: 'All',
             invoiceFilter: 'All',
-            theme: localStorage.getItem('pos_theme') || 'dark',
+            theme: (['white', 'light'].includes(String(localStorage.getItem('pos_theme') || '').toLowerCase()) ? 'white' : 'dark'),
             editingProductIndex: null,
             supplierPurchaseItems: [],
             productMap: new Map()
@@ -703,6 +703,11 @@
             updateThemeCardsUI();
         }
 
+        function normalizePosTheme(themeName) {
+            const val = String(themeName || '').toLowerCase().trim();
+            return (val === 'white' || val === 'light') ? 'white' : 'dark';
+        }
+
         function openThemeSelectorModal() {
             if (!isAdmin()) {
                 showPosToast('Access Denied: Theme configuration is restricted to Administrators.', 'warning', 3000);
@@ -719,13 +724,13 @@
         }
 
         function updateThemeCardsUI() {
-            const cur = state.theme || 'dark';
-            ['dark', 'light', 'midnight', 'gold', 'emerald'].forEach(t => {
+            const cur = normalizePosTheme(state.theme);
+            ['dark', 'white'].forEach(t => {
                 const card = document.getElementById(`theme-card-${t}`);
                 if (card) {
                     if (t === cur) {
                         card.style.borderColor = 'var(--accent)';
-                        card.style.boxShadow = '0 0 10px rgba(92, 168, 141, 0.4)';
+                        card.style.boxShadow = '0 0 10px rgba(37, 99, 235, 0.35)';
                         card.style.outline = '2px solid var(--accent)';
                     } else {
                         card.style.borderColor = 'var(--border)';
@@ -741,39 +746,35 @@
                 showPosToast('Access Denied: Theme configuration is restricted to Administrators.', 'warning', 3000);
                 return;
             }
-            // Cycle through available themes
-            const themes = ['dark', 'light', 'midnight', 'gold', 'emerald'];
-            const curIdx = themes.indexOf(state.theme || 'dark');
-            const nextIdx = (curIdx + 1) % themes.length;
-            selectTheme(themes[nextIdx]);
+            const cur = normalizePosTheme(state.theme);
+            selectTheme(cur === 'dark' ? 'white' : 'dark');
         }
 
         function applyTheme() {
-            const theme = state.theme || 'dark';
-            // Clean old theme classes
+            const theme = normalizePosTheme(state.theme);
+            state.theme = theme;
             document.body.className = document.body.className
                 .replace(/\btheme-\S+/g, '')
                 .replace(/\blight-mode\b/g, '')
+                .replace(/\bwhite-mode\b/g, '')
+                .replace(/\bdark-mode\b/g, '')
                 .trim();
             document.body.setAttribute('data-theme', theme);
 
-            if (theme === 'light') {
-                document.body.classList.add('light-mode');
-            } else if (theme !== 'dark') {
-                document.body.classList.add(`theme-${theme}`);
+            if (theme === 'white') {
+                document.body.classList.add('white-mode', 'light-mode');
+            } else {
+                document.body.classList.add('dark-mode', 'theme-dark');
             }
 
             const toggleBtns = document.querySelectorAll('.theme-toggle');
             const themeLabels = {
                 dark: 'Dark',
-                light: 'Light',
-                midnight: 'Midnight',
-                gold: 'Gold',
-                emerald: 'Emerald'
+                white: 'White'
             };
             toggleBtns.forEach(btn => {
-                btn.textContent = themeLabels[theme] || 'Theme';
-                btn.title = `Current Theme: ${theme.toUpperCase()} (Click to cycle, or open Theme settings)`;
+                btn.textContent = themeLabels[theme];
+                btn.title = `Current Theme: ${themeLabels[theme]} (Click to switch between Dark and White)`;
             });
             localStorage.setItem('pos_theme', theme);
         }

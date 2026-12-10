@@ -42,5 +42,123 @@
     "change": 200,
     "timestamp": "2026-09-27T04:41:50.456Z",
     "ref": null
+  },
+  {
+    "id": "TXN-1790487600612",
+    "cashier": "sam",
+    "cashierId": "USR-121",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6161100045545",
+        "name": "amara coconut 200ml",
+        "retailPrice": 150,
+        "price": 150,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 150,
+    "paymentMethod": "cash",
+    "tendered": 150,
+    "change": 0,
+    "timestamp": "2026-09-27T05:40:00.612Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1790763335593",
+    "cashier": "sam",
+    "cashierId": "USR-121",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "SKU-293115",
+        "name": "amara coconut 200ml",
+        "retailPrice": 170,
+        "price": 170,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 170,
+    "paymentMethod": "cash",
+    "tendered": 170,
+    "change": 0,
+    "timestamp": "2026-09-30T10:15:35.593Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1790871624861",
+    "cashier": "sam",
+    "cashierId": "USR-121",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6161102320268",
+        "name": "supa loaf 600g",
+        "retailPrice": 100,
+        "price": 100,
+        "taxRate": 16,
+        "qty": 2
+      },
+      {
+        "barcode": "SKU-293115",
+        "name": "amara coconut 200ml",
+        "retailPrice": 170,
+        "price": 170,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 370,
+    "paymentMethod": "cash",
+    "tendered": 370,
+    "change": 0,
+    "timestamp": "2026-10-01T16:20:24.861Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1790933342087",
+    "cashier": "sam",
+    "cashierId": "USR-121",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "SKU-491645",
+        "name": "supa loaf 600g",
+        "retailPrice": 100,
+        "price": 100,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 100,
+    "paymentMethod": "cash",
+    "tendered": 100,
+    "change": 0,
+    "timestamp": "2026-10-02T09:29:02.087Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1791212346777",
+    "cashier": "Main Store / Headquarters Administrator",
+    "cashierId": "USR-org-3015-mujbs2di-01",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "SKU-491645",
+        "name": "supa loaf 600g",
+        "retailPrice": 100,
+        "price": 100,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 100,
+    "paymentMethod": "cash",
+    "tendered": 100,
+    "change": 0,
+    "timestamp": "2026-10-05T14:59:06.777Z",
+    "ref": null
   }
 ]

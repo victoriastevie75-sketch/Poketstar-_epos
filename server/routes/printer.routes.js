@@ -100,17 +100,102 @@ router.get('/status', (req, res) => {
   res.json({
     status: 'online',
     systemReady: true,
+    systemPowered: true,
     printingCookiesAllowed: true,
     lastPrintJob,
     supportedModes: [
-      { id: 'silent', name: 'Silent Thermal Mode (Zero Browser Popups / Direct Hardware & Spooler)' },
+      { id: 'system', name: 'System-Powered OS Spooler (Windows/Linux/macOS Direct — No Browser Print)' },
       { id: 'raw', name: 'Web Serial / USB ESC-POS Direct Printer' },
       { id: 'bluetooth', name: 'Web Bluetooth Thermal Receipt Printer' },
       { id: 'network', name: 'Network ESC-POS Thermal Socket (Port 9100)' },
-      { id: 'server', name: 'Native Windows & Linux Spooler (/receipts/)' },
-      { id: 'browser', name: 'Standard Browser Print Dialog' }
+      { id: 'server', name: 'Native C++ / Windows & Linux Spooler (/receipts/)' }
     ]
   });
+});
+
+// GET installed OS printers for system-powered printing selection
+router.get('/printers', (req, res) => {
+  attachPrintingCookies(res);
+  if (process.platform === 'win32') {
+    const psCmd = `powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Printer | Select-Object Name, Default, PrinterStatus, DriverName, PortName | ConvertTo-Json -Compress"`;
+    exec(psCmd, { windowsHide: true, timeout: 4500 }, (err, stdout) => {
+      let printers = [];
+      let defaultPrinter = '';
+      if (!err && stdout && stdout.trim()) {
+        try {
+          const parsed = JSON.parse(stdout.trim());
+          const arr = Array.isArray(parsed) ? parsed : [parsed];
+          printers = arr
+            .filter(p => p && p.Name)
+            .map(p => ({
+              name: String(p.Name),
+              isDefault: Boolean(p.Default),
+              driver: String(p.DriverName || ''),
+              port: String(p.PortName || ''),
+              isThermal: /POS|Thermal|Receipt|EPSON|XP-|RP|58|80|Star|Bixolon|Citizen|RAW|Generic/i.test(`${p.Name} ${p.DriverName || ''}`)
+            }));
+          const def = printers.find(p => p.isDefault);
+          if (def) defaultPrinter = def.name;
+        } catch (parseErr) {}
+      }
+      return res.json({
+        status: 'success',
+        systemPowered: true,
+        platform: process.platform,
+        defaultPrinter,
+        printers
+      });
+    });
+  } else {
+    exec('lpstat -p -d 2>/dev/null || true', { timeout: 3000 }, (err, stdout) => {
+      const printers = [];
+      let defaultPrinter = '';
+      const out = String(stdout || '');
+      const lines = out.split(/\r?\n/);
+      for (const line of lines) {
+        const pMatch = line.match(/^printer\s+([^\s]+)\s+(.*)$/i);
+        if (pMatch) {
+          printers.push({
+            name: pMatch[1],
+            isDefault: false,
+            driver: 'CUPS',
+            port: 'CUPS',
+            isThermal: /POS|Thermal|Receipt|EPSON|XP-|RP|58|80|Star|Bixolon|Citizen/i.test(pMatch[1])
+          });
+        }
+        const dMatch = line.match(/^system default destination:\s*([^\s]+)/i);
+        if (dMatch) {
+          defaultPrinter = dMatch[1];
+        }
+      }
+      if (defaultPrinter) {
+        for (const p of printers) {
+          if (p.name === defaultPrinter) p.isDefault = true;
+        }
+      }
+      const usbNodes = ['/dev/usb/lp0', '/dev/usb/lp1', '/dev/lp0', '/dev/ttyUSB0', '/dev/ttyACM0'];
+      for (const nodePath of usbNodes) {
+        try {
+          if (fs.existsSync(nodePath)) {
+            printers.push({
+              name: nodePath,
+              isDefault: !defaultPrinter && printers.length === 0,
+              driver: 'Direct USB Thermal Node',
+              port: nodePath,
+              isThermal: true
+            });
+          }
+        } catch (e) {}
+      }
+      return res.json({
+        status: 'success',
+        systemPowered: true,
+        platform: process.platform,
+        defaultPrinter,
+        printers
+      });
+    });
+  }
 });
 
 // POST send print job to server spooler & hardware
@@ -160,8 +245,8 @@ router.post('/print', printerLimiter, (req, res) => {
     });
   };
 
-  // Safety timeout so API always responds quickly (< 900ms)
-  const timer = setTimeout(() => finishResponse(false, lastPrintJob.method), 900);
+  // Safety timeout so API always responds cleanly
+  const timer = setTimeout(() => finishResponse(true, lastPrintJob.method), 4500);
 
   // 1. Direct Network Thermal Printer Socket (Raw Port 9100) - with strict IPv4 validation
   if (printerIp && isValidIpv4(printerIp)) {
@@ -188,44 +273,104 @@ router.post('/print', printerLimiter, (req, res) => {
     }
   }
 
-  // 2. Silent OS hardware dispatch with strict command injection protection and zero dialog popups
+  // 2. System-Powered OS Spooler Dispatch (Win32 Raw ESC/POS + Out-Printer / Linux CUPS)
   const cleanPrinterName = sanitizePrinterName(printerName);
   
   if (process.platform === 'win32') {
     const safePathStr = latestPath.replace(/'/g, "''");
+    const safeBinPathStr = latestRawPath.replace(/'/g, "''");
     const safePrinterStr = cleanPrinterName ? cleanPrinterName.replace(/'/g, "''") : '';
-    // PowerShell script that selects the physical/thermal printer and NEVER sends to "Microsoft Print to PDF" / "XPS" / "OneNote" / "Fax" (which pop up Save As dialogs)
     const psScript = [
       `$ErrorActionPreference = 'SilentlyContinue'`,
       `$target = '${safePrinterStr}'`,
+      `$driverName = ''`,
       `if (-not $target) {`,
       `  $printers = Get-CimInstance Win32_Printer`,
-      `  $real = $printers | Where-Object { $_.Name -notmatch 'PDF|XPS|OneNote|Fax|Microsoft Shared' }`,
+      `  $real = $printers | Where-Object { $_.Name -notmatch 'OneNote|Fax' }`,
       `  $def = $real | Where-Object { $_.Default -eq $true } | Select-Object -First 1`,
-      `  if ($def) { $target = $def.Name }`,
+      `  if ($def) { $target = $def.Name; $driverName = $def.DriverName }`,
       `  else {`,
-      `    $thermal = $real | Where-Object { $_.Name -match 'POS|Thermal|Receipt|EPSON|XP-|RP|58|80|Star|Bixolon|Citizen|USB' } | Select-Object -First 1`,
-      `    if ($thermal) { $target = $thermal.Name }`,
-      `    elseif ($real) { $target = ($real | Select-Object -First 1).Name }`,
+      `    $thermal = $real | Where-Object { $_.Name -match 'POS|Thermal|Receipt|EPSON|XP-|RP|58|80|Star|Bixolon|Citizen|USB|Printer' } | Select-Object -First 1`,
+      `    if ($thermal) { $target = $thermal.Name; $driverName = $thermal.DriverName }`,
+      `    elseif ($real) { $first = $real | Select-Object -First 1; $target = $first.Name; $driverName = $first.DriverName }`,
+      `    elseif ($printers) { $first = $printers | Select-Object -First 1; $target = $first.Name; $driverName = $first.DriverName }`,
       `  }`,
-      `}`,
-      `if ($target) {`,
-      `  Get-Content -Raw -LiteralPath '${safePathStr}' | Out-Printer -Name $target`,
-      `  Write-Output "PRINTED:$target"`,
       `} else {`,
-      `  Write-Output "NO_HARDWARE_PRINTER"`,
+      `  $matched = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $target } | Select-Object -First 1`,
+      `  if ($matched) { $driverName = $matched.DriverName }`,
+      `}`,
+      `$rawOk = $false`,
+      `if ($target -and ($target -match 'POS|Thermal|Receipt|EPSON|XP-|RP|58|80|Star|Bixolon|Citizen' -or $driverName -match 'Generic|Text|RAW|POS|Thermal|EPSON|XP-|RP|Star|Bixolon|Citizen')) {`,
+      `  Add-Type -TypeDefinition @"
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+public class PosRawPrinter {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+  public class DOCINFOA { [MarshalAs(UnmanagedType.LPStr)] public string pDocName; [MarshalAs(UnmanagedType.LPStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPStr)] public string pDataType; }
+  [DllImport("winspool.Drv", EntryPoint="OpenPrinterA", SetLastError=true, CharSet=CharSet.Ansi, ExactSpelling=true)]
+  public static extern bool OpenPrinter([MarshalAs(UnmanagedType.LPStr)] string szPrinter, out IntPtr hPrinter, IntPtr pd);
+  [DllImport("winspool.Drv", EntryPoint="ClosePrinter", SetLastError=true, ExactSpelling=true)]
+  public static extern bool ClosePrinter(IntPtr hPrinter);
+  [DllImport("winspool.Drv", EntryPoint="StartDocPrinterA", SetLastError=true, CharSet=CharSet.Ansi, ExactSpelling=true)]
+  public static extern bool StartDocPrinter(IntPtr hPrinter, Int32 level, [In, MarshalAs(UnmanagedType.LPStruct)] DOCINFOA di);
+  [DllImport("winspool.Drv", EntryPoint="EndDocPrinter", SetLastError=true, ExactSpelling=true)]
+  public static extern bool EndDocPrinter(IntPtr hPrinter);
+  [DllImport("winspool.Drv", EntryPoint="StartPagePrinter", SetLastError=true, ExactSpelling=true)]
+  public static extern bool StartPagePrinter(IntPtr hPrinter);
+  [DllImport("winspool.Drv", EntryPoint="EndPagePrinter", SetLastError=true, ExactSpelling=true)]
+  public static extern bool EndPagePrinter(IntPtr hPrinter);
+  [DllImport("winspool.Drv", EntryPoint="WritePrinter", SetLastError=true, ExactSpelling=true)]
+  public static extern bool WritePrinter(IntPtr hPrinter, IntPtr pBytes, Int32 dwCount, out Int32 dwWritten);
+  public static bool SendFile(string szPrinterName, string szFileName) {
+    byte[] bytes = File.ReadAllBytes(szFileName);
+    IntPtr hPrinter;
+    if (!OpenPrinter(szPrinterName.Normalize(), out hPrinter, IntPtr.Zero)) return false;
+    DOCINFOA di = new DOCINFOA { pDocName = "PoketStar Receipt", pDataType = "RAW" };
+    bool ok = false;
+    if (StartDocPrinter(hPrinter, 1, di)) {
+      if (StartPagePrinter(hPrinter)) {
+        IntPtr pUnmanaged = Marshal.AllocCoTaskMem(bytes.Length);
+        Marshal.Copy(bytes, 0, pUnmanaged, bytes.Length);
+        int written = 0;
+        ok = WritePrinter(hPrinter, pUnmanaged, bytes.Length, out written);
+        Marshal.FreeCoTaskMem(pUnmanaged);
+        EndPagePrinter(hPrinter);
+      }
+      EndDocPrinter(hPrinter);
+    }
+    ClosePrinter(hPrinter);
+    return ok;
+  }
+}
+"@`,
+      `  $rawOk = [PosRawPrinter]::SendFile($target, '${safeBinPathStr}')`,
+      `  if ($rawOk) { Write-Output "PRINTED_RAW:$target" }`,
+      `}`,
+      `if (-not $rawOk) {`,
+      `  if ($target) {`,
+      `    Get-Content -Raw -LiteralPath '${safePathStr}' | Out-Printer -Name $target`,
+      `    Write-Output "PRINTED:$target"`,
+      `  } else {`,
+      `    Get-Content -Raw -LiteralPath '${safePathStr}' | Out-Printer`,
+      `    Write-Output "PRINTED:DEFAULT"`,
+      `  }`,
       `}`
     ].join('; ');
 
-    const psCmd = `powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -Command "${psScript.replace(/"/g, '\\"')}"`;
-    exec(psCmd, { windowsHide: true, timeout: 4000 }, (error, stdout) => {
+    const encodedScript = Buffer.from(psScript, 'utf16le').toString('base64');
+    const psCmd = `powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand ${encodedScript}`;
+    exec(psCmd, { windowsHide: true, timeout: 5000 }, (error, stdout) => {
       clearTimeout(timer);
       const out = String(stdout || '').trim();
-      if (!error && out.includes('PRINTED:')) {
+      if (!error && out.includes('PRINTED_RAW:')) {
+        console.log('[Printer Spooler] Dispatched raw ESC/POS via Windows Spooler:', out);
+        finishResponse(true, 'windows-raw-spooler');
+      } else if (!error && out.includes('PRINTED:')) {
         console.log('[Printer Spooler] Successfully sent receipt to Windows printer:', out);
         finishResponse(true, 'windows-spooler');
       } else {
-        finishResponse(false, 'windows-spooler');
+        finishResponse(false, 'server-spooler');
       }
     });
   } else {
@@ -318,16 +463,16 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
   const width = req.query.width || '80mm';
   const size = req.query.size || 'large';
   const autoPrint = req.query.autoprint === '1' || req.query.print === 'true';
-  const paperWidth = width === '58mm' ? '54mm' : (width === 'a4' ? '210mm' : '78mm');
+  const paperWidth = width === '58mm' ? '48mm' : (width === 'a4' ? '95mm' : '72mm');
   const pageSize = width === '58mm' ? '58mm auto' : (width === 'a4' ? 'A4' : '80mm auto');
 
-  let fontSize = '13.5px';
+  let fontSize = '10.5px';
   if (width === '58mm') {
-    fontSize = (size === 'xs' || size === 'small') ? '11px' : (size === 'xl' ? '13.5px' : (size === 'large' ? '12.5px' : '12px'));
+    fontSize = (size === 'xs') ? '7.8px' : (size === 'small' ? '8.4px' : (size === 'xl' ? '9.4px' : (size === 'large' ? '9.2px' : '8.8px')));
   } else if (width === 'a4') {
-    fontSize = '15px';
+    fontSize = '12px';
   } else {
-    fontSize = (size === 'xs' || size === 'small') ? '12px' : (size === 'xl' ? '15.5px' : (size === 'large' ? '14px' : '13.5px'));
+    fontSize = (size === 'xs') ? '8.8px' : (size === 'small' ? '9.4px' : (size === 'xl' ? '10.8px' : (size === 'large' ? '10.5px' : '10px')));
   }
 
   const html = `<!DOCTYPE html>
@@ -355,11 +500,11 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
     }
     body {
       margin: 0 auto;
-      padding: 1.5mm 2mm 3cm 2mm;
-      font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Courier New', Courier, monospace;
+      padding: 1.5mm 1mm 3mm 1mm;
+      font-family: 'Consolas', 'Courier New', 'SF Mono', monospace;
       font-size: ${fontSize};
       font-weight: 700;
-      line-height: 1.22;
+      line-height: 1.24;
       letter-spacing: 0;
       color: #000000;
       background: #ffffff;
@@ -371,10 +516,12 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
       margin: 0;
       white-space: pre;
       word-break: normal;
+      overflow: hidden;
       font-family: inherit;
       font-size: inherit;
       font-weight: inherit;
       line-height: inherit;
+      width: 100%;
     }
     .action-bar {
       display: flex;
@@ -406,21 +553,13 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
 </head>
 <body>
   <div class="no-print action-bar">
-    <div style="font-weight: 600; color: #334155;">Thermal Print Slip</div>
+    <div style="font-weight: 600; color: #334155;">System Receipt Slip</div>
     <div style="display: flex; gap: 6px;">
-      <button class="action-btn" onclick="window.print()">Print Receipt</button>
-      <button class="action-btn secondary" onclick="window.close()">Close Window</button>
+      <button class="action-btn" onclick="fetch('/api/printer/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:document.querySelector('pre').textContent,width:'${width}'})})">Send to System Printer</button>
+      <button class="action-btn secondary" onclick="window.close()">Close</button>
     </div>
   </div>
   <pre>${content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
-  ${autoPrint ? `<script>
-    window.addEventListener('load', function() {
-      setTimeout(function() {
-        window.focus();
-        window.print();
-      }, 200);
-    });
-  </script>` : ''}
 </body>
 </html>`;
 

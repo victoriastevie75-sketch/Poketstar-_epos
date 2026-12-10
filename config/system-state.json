@@ -1,43 +1,26 @@
 {
-  "updatedAt": "2026-09-27T05:19:55.758Z",
+  "updatedAt": "2026-10-09T14:24:37.247Z",
   "users": [
     {
-      "id": "USR-org-3015-mujbs2di-01",
+      "id": "USR-001",
       "username": "admin",
-      "name": "Main Store / Headquarters Administrator",
+      "name": "Stevie Administrator",
       "role": "admin",
       "pin": "1234",
       "tillId": "Till-01",
       "status": "active",
-      "phone": "+254 700 000 000",
-      "email": "store@poketstar.com",
+      "phone": "+254700000001",
+      "email": "admin@poketstar.com",
       "permissions": [
         "sales",
         "discounts",
         "refunds",
         "inventory",
         "reports",
-        "users",
-        "orgs"
+        "users"
       ],
-      "createdAt": "2026-09-27T04:35:24.143Z"
-    },
-    {
-      "id": "USR-121",
-      "name": "sam",
-      "username": "sam",
-      "role": "cashier",
-      "tillId": "Till-01",
-      "pin": "1111",
-      "phone": "",
-      "email": "",
-      "permissions": [
-        "sales",
-        "discounts",
-        "inventory"
-      ],
-      "status": "active",
-      "createdAt": "2026-09-27T04:36:08.750Z"
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "lastLogin": "2026-09-06T05:45:06.174Z"
     }
   ],
   "sales": [
@@ -84,9 +67,142 @@
       "change": 200,
       "timestamp": "2026-09-27T04:41:50.456Z",
       "ref": null
+    },
+    {
+      "id": "TXN-1790487600612",
+      "cashier": "sam",
+      "cashierId": "USR-121",
+      "tillId": "Till-01",
+      "items": [
+        {
+          "barcode": "6161100045545",
+          "name": "amara coconut 200ml",
+          "retailPrice": 150,
+          "price": 150,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 150,
+      "paymentMethod": "cash",
+      "tendered": 150,
+      "change": 0,
+      "timestamp": "2026-09-27T05:40:00.612Z",
+      "ref": null
+    },
+    {
+      "id": "TXN-1790763335593",
+      "cashier": "sam",
+      "cashierId": "USR-121",
+      "tillId": "Till-01",
+      "items": [
+        {
+          "barcode": "SKU-293115",
+          "name": "amara coconut 200ml",
+          "retailPrice": 170,
+          "price": 170,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 170,
+      "paymentMethod": "cash",
+      "tendered": 170,
+      "change": 0,
+      "timestamp": "2026-09-30T10:15:35.593Z",
+      "ref": null
+    },
+    {
+      "id": "TXN-1790871624861",
+      "cashier": "sam",
+      "cashierId": "USR-121",
+      "tillId": "Till-01",
+      "items": [
+        {
+          "barcode": "6161102320268",
+          "name": "supa loaf 600g",
+          "retailPrice": 100,
+          "price": 100,
+          "taxRate": 16,
+          "qty": 2
+        },
+        {
+          "barcode": "SKU-293115",
+          "name": "amara coconut 200ml",
+          "retailPrice": 170,
+          "price": 170,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 370,
+      "paymentMethod": "cash",
+      "tendered": 370,
+      "change": 0,
+      "timestamp": "2026-10-01T16:20:24.861Z",
+      "ref": null
+    },
+    {
+      "id": "TXN-1790933342087",
+      "cashier": "sam",
+      "cashierId": "USR-121",
+      "tillId": "Till-01",
+      "items": [
+        {
+          "barcode": "SKU-491645",
+          "name": "supa loaf 600g",
+          "retailPrice": 100,
+          "price": 100,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 100,
+      "paymentMethod": "cash",
+      "tendered": 100,
+      "change": 0,
+      "timestamp": "2026-10-02T09:29:02.087Z",
+      "ref": null
+    },
+    {
+      "id": "TXN-1791212346777",
+      "cashier": "Main Store / Headquarters Administrator",
+      "cashierId": "USR-org-3015-mujbs2di-01",
+      "tillId": "Till-01",
+      "items": [
+        {
+          "barcode": "SKU-491645",
+          "name": "supa loaf 600g",
+          "retailPrice": 100,
+          "price": 100,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 100,
+      "paymentMethod": "cash",
+      "tendered": 100,
+      "change": 0,
+      "timestamp": "2026-10-05T14:59:06.777Z",
+      "ref": null
     }
   ],
-  "heldSales": [],
+  "heldSales": [
+    {
+      "id": 1790865465431,
+      "items": [
+        {
+          "barcode": "SKU-293115",
+          "name": "amara coconut 200ml",
+          "retailPrice": 170,
+          "taxRate": 16,
+          "qty": 1
+        }
+      ],
+      "subtotal": 170,
+      "timestamp": "5:37:45 PM"
+    }
+  ],
   "invoices": [
     {
       "id": "INV-2026-101",
@@ -141,12 +257,12 @@
     }
   ],
   "voidedSales": [],
-  "theme": "dark",
+  "theme": "light",
   "activePrinterDriverId": "drv-escpos-generic",
   "settings": {
     "pos_store_name": "POKET STAR BOUTIQUE",
     "pos_store_footer_msg": "THANK YOU FOR SHOPPING WITH US! GOODS ONCE SOLD ARE SUBJECT TO STORE POLICY.",
-    "pos_printer_width": "80mm",
+    "pos_printer_width": "58mm",
     "pos_receipt_format": "standard",
     "pos_receipt_size": "large",
     "pos_silent_print_mode": "true",

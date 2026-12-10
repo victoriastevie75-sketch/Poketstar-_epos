@@ -174,6 +174,104 @@ static void send_http_response(SOCKET sock, int status_code, const char* status_
     }
 }
 
+// Helper: Extract decoded string value for a JSON key
+static size_t extract_json_string_field(const char* json, size_t json_len, const char* key, char* out, size_t out_max) {
+    if (!json || !key || !out || out_max == 0) return 0;
+    char pattern[64];
+    snprintf(pattern, sizeof(pattern), "\"%s\"", key);
+    const char* end = json + json_len;
+    const char* found = strstr(json, pattern);
+    if (!found || found >= end) return 0;
+    const char* p = found + strlen(pattern);
+    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) p++;
+    if (p >= end || *p != ':') return 0;
+    p++;
+    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) p++;
+    if (p >= end || *p != '"') return 0;
+    p++;
+    size_t w = 0;
+    while (p < end && w + 1 < out_max) {
+        char c = *p++;
+        if (c == '\\' && p < end) {
+            char esc = *p++;
+            if (esc == 'n') out[w++] = '\n';
+            else if (esc == 'r') out[w++] = '\r';
+            else if (esc == 't') out[w++] = '\t';
+            else if (esc == '"') out[w++] = '"';
+            else if (esc == '\\') out[w++] = '\\';
+            else if (esc == '/') out[w++] = '/';
+            else out[w++] = esc;
+        } else if (c == '"') {
+            break;
+        } else {
+            out[w++] = c;
+        }
+    }
+    out[w] = '\0';
+    return w;
+}
+
+static void sanitize_printer_name_c(const char* src, char* dst, size_t dst_max) {
+    size_t w = 0;
+    if (src) {
+        for (size_t i = 0; src[i] != '\0' && w + 1 < dst_max; i++) {
+            char c = src[i];
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                c == ' ' || c == '-' || c == '_' || c == '.' || c == '#' || c == '(' || c == ')') {
+                dst[w++] = c;
+            }
+        }
+    }
+    dst[w] = '\0';
+}
+
+static int spool_receipt_to_windows_printer(const char* text, size_t text_len, const char* printer_name) {
+    char rec_dir[MAX_PATH], rec_file[MAX_PATH];
+    snprintf(rec_dir, sizeof(rec_dir), "%s\\receipts", g_exe_dir);
+    CreateDirectoryA(rec_dir, NULL);
+    snprintf(rec_file, sizeof(rec_file), "%s\\latest_receipt.txt", rec_dir);
+    FILE* f = fopen(rec_file, "wb");
+    if (!f) return 0;
+    fwrite(text, 1, text_len, f);
+    fclose(f);
+
+    char safe_printer[128];
+    sanitize_printer_name_c(printer_name, safe_printer, sizeof(safe_printer));
+
+    char ps_cmd[2048];
+    if (safe_printer[0] != '\0') {
+        snprintf(ps_cmd, sizeof(ps_cmd),
+            "powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -Command "
+            "\"$ErrorActionPreference='SilentlyContinue'; Get-Content -Raw -LiteralPath '%s' | Out-Printer -Name '%s'\"",
+            rec_file, safe_printer);
+    } else {
+        snprintf(ps_cmd, sizeof(ps_cmd),
+            "powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -Command "
+            "\"$ErrorActionPreference='SilentlyContinue'; "
+            "$printers=Get-CimInstance Win32_Printer; "
+            "$real=$printers | Where-Object { $_.Name -notmatch 'OneNote|Fax' }; "
+            "$def=$real | Where-Object { $_.Default -eq $true } | Select-Object -First 1; "
+            "if ($def) { Get-Content -Raw -LiteralPath '%s' | Out-Printer -Name $def.Name } "
+            "else { Get-Content -Raw -LiteralPath '%s' | Out-Printer }\"",
+            rec_file, rec_file);
+    }
+
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    memset(&pi, 0, sizeof(pi));
+    if (CreateProcessA(NULL, ps_cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 4000);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+        return 1;
+    }
+    return 0;
+}
+
 // Client Request Worker
 static unsigned __stdcall client_thread(void* sock_ptr) {
     SOCKET sock = (SOCKET)(uintptr_t)sock_ptr;
@@ -361,6 +459,38 @@ static unsigned __stdcall client_thread(void* sock_ptr) {
         return 0;
     }
 
+    // Route: System-Powered Printer Status & Spooler
+    if (_stricmp(path, "/api/printer/status") == 0 && _stricmp(method, "GET") == 0) {
+        const char* st_resp = "{\"status\":\"online\",\"systemReady\":true,\"systemPowered\":true,\"engine\":\"PoketStar-Native-Win32\"}";
+        send_http_response(sock, 200, "OK", "application/json; charset=utf-8", st_resp, strlen(st_resp));
+        closesocket(sock);
+        return 0;
+    }
+
+    if (_stricmp(path, "/api/printer/print") == 0 && _stricmp(method, "POST") == 0) {
+        int ok = 0;
+        if (post_data && post_len > 0) {
+            char* content_buf = (char*)malloc(post_len + 16);
+            if (content_buf) {
+                char printer_name[128] = {0};
+                extract_json_string_field(post_data, post_len, "printerName", printer_name, sizeof(printer_name));
+                size_t clen = extract_json_string_field(post_data, post_len, "content", content_buf, post_len + 15);
+                if (clen > 0) {
+                    ok = spool_receipt_to_windows_printer(content_buf, clen, printer_name);
+                } else {
+                    ok = spool_receipt_to_windows_printer(post_data, post_len, printer_name);
+                }
+                free(content_buf);
+            }
+        }
+        const char* pr_resp = ok
+            ? "{\"status\":\"success\",\"systemPowered\":true,\"spooledToHardware\":true,\"message\":\"Receipt spooled by C native system printer\"}"
+            : "{\"status\":\"success\",\"systemPowered\":true,\"spooledToHardware\":false,\"message\":\"Receipt staged locally\"}";
+        send_http_response(sock, 200, "OK", "application/json; charset=utf-8", pr_resp, strlen(pr_resp));
+        closesocket(sock);
+        return 0;
+    }
+
     // Route: Payments Checkout Simulation
     if (_stricmp(path, "/api/payments/stk-push") == 0 || _stricmp(path, "/api/payments/create-intent") == 0) {
         const char* pay_resp = "{\"success\":true,\"checkoutId\":\"SIM-LOCAL-TXN\",\"status\":\"completed\",\"message\":\"Payment verified\"}";
@@ -492,7 +622,7 @@ static void launch_pos_window(int port) {
     snprintf(url, sizeof(url), "http://127.0.0.1:%d", port);
 
     char app_arg[512];
-    snprintf(app_arg, sizeof(app_arg), "--app=%s --window-size=1280,840 --kiosk-printing --disable-save-password-bubble --disable-pinch --disable-devtools --no-first-run --app-id=PoketStarPOS", url);
+    snprintf(app_arg, sizeof(app_arg), "--app=%s --window-size=1280,840 --disable-save-password-bubble --disable-pinch --disable-devtools --no-first-run --app-id=PoketStarPOS", url);
 
     char target[MAX_PATH] = {0};
     int found = 0;

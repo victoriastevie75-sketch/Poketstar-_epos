@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { sanitizeString } = require('../middleware/security');
+const { authLimiter, sanitizeString } = require('../middleware/security');
 const { getOrgUsers, saveOrgUsers } = require('../services/tenant.service');
 
 /**
@@ -136,6 +136,45 @@ router.delete('/:id', (req, res) => {
   } else {
     res.status(500).json({ error: 'Failed to remove user from database.' });
   }
+});
+
+// POST verify operator PIN for till switch
+router.post('/auth/pin', authLimiter, (req, res) => {
+  const orgId = req.orgId || 'default';
+  const { userId, pin } = req.body || {};
+  const cleanId = sanitizeString(String(userId || ''), 60);
+  const cleanPin = String(pin || '').trim();
+
+  if (!cleanId || !cleanPin) {
+    return res.status(400).json({ authenticated: false, error: 'Operator ID and PIN are required.' });
+  }
+
+  const users = getOrgUsers(orgId);
+  const matched = users.find(u => u.id === cleanId && String(u.pin || u.password || '').trim() === cleanPin);
+
+  if (!matched) {
+    return res.status(401).json({ authenticated: false, error: 'Incorrect PIN.' });
+  }
+  if (matched.status === 'suspended') {
+    return res.status(403).json({ authenticated: false, error: 'Account is suspended.' });
+  }
+
+  matched.lastLogin = new Date().toISOString();
+  try {
+    saveOrgUsers(orgId, users);
+  } catch (e) {}
+
+  res.json({
+    authenticated: true,
+    user: {
+      id: matched.id,
+      username: matched.username,
+      name: matched.name,
+      role: matched.role,
+      tillId: matched.tillId || 'Till-01',
+      permissions: matched.permissions || ['sales']
+    }
+  });
 });
 
 module.exports = router;

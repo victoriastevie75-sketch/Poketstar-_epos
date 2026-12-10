@@ -1,11 +1,12 @@
 // Poket Star EPOS — Progressive Web App Service Worker
 // Enables Fast Startup & 100% Offline Access for Retail Sales & Multi-Organization Inventory
 
-const CACHE_NAME = 'poketstar-pos-v7.0';
+const CACHE_NAME = 'poketstar-pos-v7.2';
 const ASSETS_TO_CACHE = [
   '/index.html',
   '/manifest.json',
-  '/favicon.png'
+  '/favicon.png',
+  '/src/assets/images/supermarket_empty_interior_1796910693064.jpg'
 ];
 
 // Install Event - Lightweight Parallel Precache for Instant Startup

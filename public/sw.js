@@ -1,7 +1,7 @@
 // Poket Star EPOS — Progressive Web App Service Worker
 // Enables 100% Offline Access for Retail Sales, Inventory & All 1,629 Products
 
-const CACHE_NAME = 'poketstar-pos-v6.0';
+const CACHE_NAME = 'poketstar-pos-v6.2';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -18,7 +18,8 @@ const ASSETS_TO_CACHE = [
   '/pwa-maskable-192x192.png',
   '/pwa-maskable-512x512.png',
   '/apple-touch-icon.png',
-  '/src/assets/images/pocket_star_official_logo.png'
+  '/src/assets/images/pocket_star_official_logo.png',
+  '/src/assets/images/supermarket_empty_interior_1796910693064.jpg'
 ];
 
 // Install Event - Cache Core Assets & Full 1,629 Offline Master Catalog

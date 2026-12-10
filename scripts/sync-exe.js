@@ -252,7 +252,16 @@ function syncSystemToExeFiles(payload = null, options = {}) {
   // 1. Persist any incoming payload changes to disk JSON files
   if (payload && typeof payload === 'object') {
     if (Array.isArray(payload.products) && payload.products.length > 0) {
-      fs.writeFileSync(productsPath, JSON.stringify(payload.products, null, 2), 'utf8');
+      let existingCount = 0;
+      if (fs.existsSync(productsPath)) {
+        try {
+          const ex = JSON.parse(fs.readFileSync(productsPath, 'utf8'));
+          if (Array.isArray(ex)) existingCount = ex.length;
+        } catch (e) {}
+      }
+      if (payload.products.length >= existingCount || payload.reason === 'catalog_and_state_change' || payload.reason === 'catalog_import') {
+        fs.writeFileSync(productsPath, JSON.stringify(payload.products, null, 2), 'utf8');
+      }
     }
     if (Array.isArray(payload.users) && payload.users.length > 0) {
       fs.writeFileSync(usersPath, JSON.stringify(payload.users, null, 2), 'utf8');
