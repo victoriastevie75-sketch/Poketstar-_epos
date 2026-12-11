@@ -95,19 +95,25 @@ router.post('/login', authLimiter, (req, res) => {
   const orgUsers = getOrgUsers(orgId);
   const rootUsers = getRootUsers();
 
-  const findMatch = (list) => list.find(u => {
-    const uName = (u.name || '').toLowerCase();
-    const uUsername = (u.username || '').toLowerCase();
-    const isIdMatch = uUsername === identifier || uName === identifier;
-    const isSecretMatch = String(u.pin || u.password || '').trim() === secret;
-    return isIdMatch && isSecretMatch;
+  const findByIdentifier = (list) => list.find(u => {
+    const uName = (u.name || '').trim().toLowerCase();
+    const uUsername = (u.username || '').trim().toLowerCase();
+    const uEmail = (u.email || '').trim().toLowerCase();
+    return uUsername === identifier || uName === identifier || (uEmail && uEmail === identifier);
   });
 
+  const isSecretMatch = (u) => String(u.pin !== undefined ? u.pin : (u.password !== undefined ? u.password : '')).trim() === secret;
+
   let matchedInOrg = true;
-  let matchedUser = findMatch(orgUsers);
-  if (!matchedUser) {
+  const orgCandidate = findByIdentifier(orgUsers);
+  let matchedUser = (orgCandidate && isSecretMatch(orgCandidate)) ? orgCandidate : null;
+
+  if (!matchedUser && !orgCandidate) {
     matchedInOrg = false;
-    matchedUser = findMatch(rootUsers);
+    const rootCandidate = findByIdentifier(rootUsers);
+    if (rootCandidate && isSecretMatch(rootCandidate)) {
+      matchedUser = rootCandidate;
+    }
   }
 
   if (!matchedUser) {

@@ -160,5 +160,159 @@
     "change": 0,
     "timestamp": "2026-10-05T14:59:06.777Z",
     "ref": null
+  },
+  {
+    "id": "TXN-1791556879758",
+    "cashier": "Stevie Administrator",
+    "cashierId": "USR-001",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6008459000972",
+        "name": "AFIA MIXED FRUIT 500ML",
+        "retailPrice": 90,
+        "price": 90,
+        "taxRate": 16,
+        "qty": 5
+      }
+    ],
+    "subtotal": 450,
+    "paymentMethod": "cash",
+    "tendered": 450,
+    "change": 0,
+    "timestamp": "2026-10-09T14:41:19.758Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1791874084195",
+    "cashier": "sam",
+    "cashierId": "USR-123",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "-",
+        "name": "LOCAL SUGAR 1KG",
+        "retailPrice": 150,
+        "price": 150,
+        "taxRate": 0,
+        "qty": 1
+      }
+    ],
+    "subtotal": 150,
+    "paymentMethod": "cash",
+    "tendered": 150,
+    "change": 0,
+    "timestamp": "2026-10-13T06:48:04.195Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1791874127218",
+    "cashier": "sam",
+    "cashierId": "USR-123",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6201100031237",
+        "name": "BODY LUXE ALOE VERA 100ML",
+        "retailPrice": 110,
+        "price": 110,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 110,
+    "paymentMethod": "cash",
+    "tendered": 110,
+    "change": 0,
+    "timestamp": "2026-10-13T06:48:47.218Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1793019815665",
+    "cashier": "Stevie Administrator",
+    "cashierId": "USR-001",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6161102051308",
+        "name": "CLUB STONEY 300ML",
+        "retailPrice": 30,
+        "price": 30,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 30,
+    "paymentMethod": "cash",
+    "tendered": 30,
+    "change": 0,
+    "timestamp": "2026-10-26T13:03:35.665Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1796911650993",
+    "cashier": "sam",
+    "cashierId": "USR-133",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "616762144342",
+        "name": "CLERE BABY PERFUMED JELLY 50G",
+        "retailPrice": 70,
+        "price": 70,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 70,
+    "paymentMethod": "cash",
+    "tendered": 70,
+    "change": 0,
+    "timestamp": "2026-12-10T14:07:30.993Z",
+    "ref": null
+  },
+  {
+    "id": "TXN-1796911771408",
+    "cashier": "sam",
+    "cashierId": "USR-133",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "-",
+        "name": "LOCAL RICE 1KG",
+        "retailPrice": 120,
+        "price": 120,
+        "taxRate": 0,
+        "qty": 1
+      }
+    ],
+    "subtotal": 120,
+    "paymentMethod": "mpesa",
+    "tendered": 120,
+    "change": 0,
+    "timestamp": "2026-12-10T14:09:31.408Z",
+    "ref": "MPE-1796911771408"
+  },
+  {
+    "id": "TXN-1796912412362",
+    "cashier": "sam",
+    "cashierId": "USR-133",
+    "tillId": "Till-01",
+    "items": [
+      {
+        "barcode": "6161115172311",
+        "name": "GEISHA FRAGRANT ROSEHONEY SOAP 90G",
+        "retailPrice": 50,
+        "price": 50,
+        "taxRate": 16,
+        "qty": 1
+      }
+    ],
+    "subtotal": 50,
+    "paymentMethod": "cash",
+    "tendered": 50,
+    "change": 0,
+    "timestamp": "2026-12-10T14:20:12.362Z",
+    "ref": null
   }
 ]

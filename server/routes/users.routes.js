@@ -48,8 +48,13 @@ router.post('/', (req, res) => {
     ? permissions.map(p => sanitizeString(String(p), 30)).filter(Boolean)
     : ['sales'];
 
+  const requestedId = sanitizeString(String(req.body.id || ''), 64).replace(/[^a-zA-Z0-9_\-]/g, '');
+  const resolvedId = (requestedId && !users.some(u => u.id === requestedId))
+    ? requestedId
+    : `USR-${orgId}-${Date.now().toString().slice(-6)}`;
+
   const newUser = {
-    id: `USR-${orgId}-${Date.now().toString().slice(-6)}`,
+    id: resolvedId,
     username: cleanUsername,
     name: cleanName,
     role: cleanRole,
@@ -141,16 +146,22 @@ router.delete('/:id', (req, res) => {
 // POST verify operator PIN for till switch
 router.post('/auth/pin', authLimiter, (req, res) => {
   const orgId = req.orgId || 'default';
-  const { userId, pin } = req.body || {};
+  const { userId, username, pin } = req.body || {};
   const cleanId = sanitizeString(String(userId || ''), 60);
-  const cleanPin = String(pin || '').trim();
+  const cleanUsername = sanitizeString(String(username || ''), 60).toLowerCase();
+  const cleanPin = String(pin !== undefined ? pin : '').trim();
 
-  if (!cleanId || !cleanPin) {
+  if ((!cleanId && !cleanUsername) || !cleanPin) {
     return res.status(400).json({ authenticated: false, error: 'Operator ID and PIN are required.' });
   }
 
   const users = getOrgUsers(orgId);
-  const matched = users.find(u => u.id === cleanId && String(u.pin || u.password || '').trim() === cleanPin);
+  const matched = users.find(u => {
+    const idOk = cleanId && (u.id === cleanId || String(u.username || '').toLowerCase() === cleanId.toLowerCase());
+    const unameOk = cleanUsername && String(u.username || '').toLowerCase() === cleanUsername;
+    const pinOk = String(u.pin !== undefined ? u.pin : (u.password !== undefined ? u.password : '')).trim() === cleanPin;
+    return (idOk || unameOk) && pinOk;
+  });
 
   if (!matched) {
     return res.status(401).json({ authenticated: false, error: 'Incorrect PIN.' });

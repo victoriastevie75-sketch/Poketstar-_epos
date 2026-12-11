@@ -272,6 +272,241 @@ static int spool_receipt_to_windows_printer(const char* text, size_t text_len, c
     return 0;
 }
 
+// Helper: Load or bootstrap users.json in exe directory
+static char* load_users_json_file(size_t* out_len) {
+    char u_path[MAX_PATH];
+    snprintf(u_path, sizeof(u_path), "%s\\users.json", g_exe_dir);
+    if (file_exists_on_disk(u_path)) {
+        size_t flen = 0;
+        char* buf = read_file_from_disk(u_path, &flen);
+        if (buf && strchr(buf, '{')) {
+            if (out_len) *out_len = flen;
+            return buf;
+        }
+        if (buf) free(buf);
+    }
+    const char* def_users = "[{\"id\":\"USR-001\",\"username\":\"admin\",\"name\":\"Stevie Administrator\",\"role\":\"admin\",\"pin\":\"1234\",\"tillId\":\"Till-01\",\"status\":\"active\",\"phone\":\"+254700000001\",\"email\":\"admin@poketstar.com\",\"permissions\":[\"sales\",\"discounts\",\"refunds\",\"inventory\",\"reports\",\"users\"]}]";
+    size_t dlen = strlen(def_users);
+    FILE* f = fopen(u_path, "wb");
+    if (f) {
+        fwrite(def_users, 1, dlen, f);
+        fclose(f);
+    }
+    char* copy = (char*)malloc(dlen + 1);
+    if (copy) {
+        memcpy(copy, def_users, dlen + 1);
+        if (out_len) *out_len = dlen;
+    }
+    return copy;
+}
+
+static void trim_inplace(char* s) {
+    if (!s) return;
+    size_t len = strlen(s);
+    size_t start = 0;
+    while (start < len && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n')) start++;
+    size_t end = len;
+    while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n')) end--;
+    if (start > 0) memmove(s, s + start, end - start);
+    s[end - start] = '\0';
+}
+
+static void json_escape_copy(const char* src, char* dst, size_t dst_max) {
+    size_t w = 0;
+    if (src) {
+        for (size_t i = 0; src[i] && w + 2 < dst_max; i++) {
+            char c = src[i];
+            if (c == '"' || c == '\\') {
+                dst[w++] = '\\';
+                dst[w++] = c;
+            } else if (c == '\n') {
+                dst[w++] = '\\'; dst[w++] = 'n';
+            } else if (c == '\r') {
+                dst[w++] = '\\'; dst[w++] = 'r';
+            } else {
+                dst[w++] = c;
+            }
+        }
+    }
+    dst[w] = '\0';
+}
+
+// Find next top-level JSON object inside an array buffer
+static const char* next_json_object(const char* cur, const char* end, size_t* out_obj_len) {
+    int in_str = 0, esc = 0, depth = 0;
+    const char* start = NULL;
+    for (const char* p = cur; p < end; p++) {
+        char c = *p;
+        if (esc) { esc = 0; continue; }
+        if (in_str) {
+            if (c == '\\') esc = 1;
+            else if (c == '"') in_str = 0;
+            continue;
+        }
+        if (c == '"') { in_str = 1; continue; }
+        if (c == '{') {
+            if (depth == 0) start = p;
+            depth++;
+        } else if (c == '}') {
+            if (depth > 0) {
+                depth--;
+                if (depth == 0 && start) {
+                    *out_obj_len = (size_t)(p - start + 1);
+                    return start;
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+static void handle_native_auth_login(SOCKET sock, const char* post_data, size_t post_len) {
+    char raw_id[128] = {0}, secret[128] = {0}, req_till[64] = {0};
+    extract_json_string_field(post_data, post_len, "username", raw_id, sizeof(raw_id));
+    if (!raw_id[0]) extract_json_string_field(post_data, post_len, "name", raw_id, sizeof(raw_id));
+    extract_json_string_field(post_data, post_len, "password", secret, sizeof(secret));
+    if (!secret[0]) extract_json_string_field(post_data, post_len, "pin", secret, sizeof(secret));
+    extract_json_string_field(post_data, post_len, "tillId", req_till, sizeof(req_till));
+    trim_inplace(raw_id);
+    trim_inplace(secret);
+    trim_inplace(req_till);
+
+    if (!raw_id[0] || !secret[0]) {
+        const char* bad = "{\"error\":\"Operator username and security PIN/password are required.\"}";
+        send_http_response(sock, 400, "Bad Request", "application/json; charset=utf-8", bad, strlen(bad));
+        return;
+    }
+
+    size_t ulen = 0;
+    char* ujson = load_users_json_file(&ulen);
+    if (!ujson) {
+        const char* err = "{\"error\":\"User registry unavailable.\"}";
+        send_http_response(sock, 500, "Internal Server Error", "application/json; charset=utf-8", err, strlen(err));
+        return;
+    }
+
+    const char* cur = ujson;
+    const char* end = ujson + ulen;
+    size_t obj_len = 0;
+    const char* obj = NULL;
+
+    while ((obj = next_json_object(cur, end, &obj_len)) != NULL) {
+        char id[64] = {0}, uname[128] = {0}, name[128] = {0}, email[128] = {0};
+        char pin[128] = {0}, role[64] = {0}, till[64] = {0}, status[32] = {0};
+        extract_json_string_field(obj, obj_len, "id", id, sizeof(id));
+        extract_json_string_field(obj, obj_len, "username", uname, sizeof(uname));
+        extract_json_string_field(obj, obj_len, "name", name, sizeof(name));
+        extract_json_string_field(obj, obj_len, "email", email, sizeof(email));
+        extract_json_string_field(obj, obj_len, "pin", pin, sizeof(pin));
+        if (!pin[0]) extract_json_string_field(obj, obj_len, "password", pin, sizeof(pin));
+        extract_json_string_field(obj, obj_len, "role", role, sizeof(role));
+        extract_json_string_field(obj, obj_len, "tillId", till, sizeof(till));
+        extract_json_string_field(obj, obj_len, "status", status, sizeof(status));
+        trim_inplace(uname); trim_inplace(name); trim_inplace(email); trim_inplace(pin);
+
+        int id_match = (uname[0] && _stricmp(uname, raw_id) == 0) ||
+                       (name[0] && _stricmp(name, raw_id) == 0) ||
+                       (email[0] && _stricmp(email, raw_id) == 0);
+        if (id_match && strcmp(pin, secret) == 0) {
+            if (_stricmp(status, "suspended") == 0) {
+                free(ujson);
+                const char* susp = "{\"error\":\"Account is currently suspended. Please contact the administrator.\"}";
+                send_http_response(sock, 403, "Forbidden", "application/json; charset=utf-8", susp, strlen(susp));
+                return;
+            }
+            if (!id[0]) strcpy(id, "USR-001");
+            if (!name[0]) strcpy(name, uname);
+            if (!role[0]) strcpy(role, "cashier");
+            const char* final_till = req_till[0] ? req_till : (till[0] ? till : "Till-01");
+            const char* perms = (_stricmp(role, "admin") == 0)
+                ? "[\"sales\",\"discounts\",\"refunds\",\"inventory\",\"reports\",\"users\"]"
+                : "[\"sales\",\"discounts\",\"inventory\"]";
+            char e_id[128], e_un[256], e_nm[256], e_rl[128], e_tl[128];
+            json_escape_copy(id, e_id, sizeof(e_id));
+            json_escape_copy(uname, e_un, sizeof(e_un));
+            json_escape_copy(name, e_nm, sizeof(e_nm));
+            json_escape_copy(role, e_rl, sizeof(e_rl));
+            json_escape_copy(final_till, e_tl, sizeof(e_tl));
+            char resp[2048];
+            int rlen = snprintf(resp, sizeof(resp),
+                "{\"status\":\"success\",\"message\":\"Welcome, %s!\",\"user\":{\"id\":\"%s\",\"username\":\"%s\",\"name\":\"%s\",\"role\":\"%s\",\"tillId\":\"%s\",\"organizationId\":\"default\",\"status\":\"active\",\"permissions\":%s},\"token\":\"native-c-%s\"}",
+                e_nm, e_id, e_un, e_nm, e_rl, e_tl, perms, e_id);
+            free(ujson);
+            send_http_response(sock, 200, "OK", "application/json; charset=utf-8", resp, (size_t)rlen);
+            return;
+        }
+        cur = obj + obj_len;
+    }
+
+    free(ujson);
+    const char* unauth = "{\"error\":\"Invalid operator credentials. Please verify your username and password/PIN.\"}";
+    send_http_response(sock, 401, "Unauthorized", "application/json; charset=utf-8", unauth, strlen(unauth));
+}
+
+static void handle_native_pin_verify(SOCKET sock, const char* post_data, size_t post_len) {
+    char target_id[64] = {0}, target_uname[128] = {0}, entered_pin[128] = {0};
+    extract_json_string_field(post_data, post_len, "userId", target_id, sizeof(target_id));
+    extract_json_string_field(post_data, post_len, "username", target_uname, sizeof(target_uname));
+    extract_json_string_field(post_data, post_len, "pin", entered_pin, sizeof(entered_pin));
+    trim_inplace(target_id); trim_inplace(target_uname); trim_inplace(entered_pin);
+
+    if ((!target_id[0] && !target_uname[0]) || !entered_pin[0]) {
+        const char* bad = "{\"authenticated\":false,\"error\":\"Operator ID and PIN are required.\"}";
+        send_http_response(sock, 400, "Bad Request", "application/json; charset=utf-8", bad, strlen(bad));
+        return;
+    }
+
+    size_t ulen = 0;
+    char* ujson = load_users_json_file(&ulen);
+    if (ujson) {
+        const char* cur = ujson;
+        const char* end = ujson + ulen;
+        size_t obj_len = 0;
+        const char* obj = NULL;
+        while ((obj = next_json_object(cur, end, &obj_len)) != NULL) {
+            char id[64] = {0}, uname[128] = {0}, name[128] = {0}, pin[128] = {0}, role[64] = {0}, till[64] = {0}, status[32] = {0};
+            extract_json_string_field(obj, obj_len, "id", id, sizeof(id));
+            extract_json_string_field(obj, obj_len, "username", uname, sizeof(uname));
+            extract_json_string_field(obj, obj_len, "name", name, sizeof(name));
+            extract_json_string_field(obj, obj_len, "pin", pin, sizeof(pin));
+            if (!pin[0]) extract_json_string_field(obj, obj_len, "password", pin, sizeof(pin));
+            extract_json_string_field(obj, obj_len, "role", role, sizeof(role));
+            extract_json_string_field(obj, obj_len, "tillId", till, sizeof(till));
+            extract_json_string_field(obj, obj_len, "status", status, sizeof(status));
+            trim_inplace(id); trim_inplace(uname); trim_inplace(pin);
+
+            int match = (target_id[0] && strcmp(id, target_id) == 0) ||
+                        (target_uname[0] && _stricmp(uname, target_uname) == 0);
+            if (match && strcmp(pin, entered_pin) == 0) {
+                if (_stricmp(status, "suspended") == 0) {
+                    free(ujson);
+                    const char* susp = "{\"authenticated\":false,\"error\":\"Account is suspended.\"}";
+                    send_http_response(sock, 403, "Forbidden", "application/json; charset=utf-8", susp, strlen(susp));
+                    return;
+                }
+                char e_id[128], e_un[256], e_nm[256], e_rl[128], e_tl[128];
+                json_escape_copy(id, e_id, sizeof(e_id));
+                json_escape_copy(uname, e_un, sizeof(e_un));
+                json_escape_copy(name[0] ? name : uname, e_nm, sizeof(e_nm));
+                json_escape_copy(role[0] ? role : "cashier", e_rl, sizeof(e_rl));
+                json_escape_copy(till[0] ? till : "Till-01", e_tl, sizeof(e_tl));
+                char resp[1024];
+                int rlen = snprintf(resp, sizeof(resp),
+                    "{\"authenticated\":true,\"user\":{\"id\":\"%s\",\"username\":\"%s\",\"name\":\"%s\",\"role\":\"%s\",\"tillId\":\"%s\"}}",
+                    e_id, e_un, e_nm, e_rl, e_tl);
+                free(ujson);
+                send_http_response(sock, 200, "OK", "application/json; charset=utf-8", resp, (size_t)rlen);
+                return;
+            }
+            cur = obj + obj_len;
+        }
+        free(ujson);
+    }
+
+    const char* bad_pin = "{\"authenticated\":false,\"error\":\"Incorrect PIN.\"}";
+    send_http_response(sock, 401, "Unauthorized", "application/json; charset=utf-8", bad_pin, strlen(bad_pin));
+}
+
 // Client Request Worker
 static unsigned __stdcall client_thread(void* sock_ptr) {
     SOCKET sock = (SOCKET)(uintptr_t)sock_ptr;
@@ -442,6 +677,101 @@ static unsigned __stdcall client_thread(void* sock_ptr) {
         }
     }
 
+    // Route: Authentication & Users (Standalone Desktop Verification)
+    if (_stricmp(path, "/api/auth/login") == 0 && _stricmp(method, "POST") == 0) {
+        handle_native_auth_login(sock, post_data ? post_data : "", post_len);
+        closesocket(sock);
+        return 0;
+    }
+
+    if (_stricmp(path, "/api/auth/operators") == 0 && _stricmp(method, "GET") == 0) {
+        size_t ulen = 0;
+        char* ujson = load_users_json_file(&ulen);
+        char* out = (char*)malloc(ulen + 2048);
+        if (ujson && out) {
+            size_t w = (size_t)sprintf(out, "{\"status\":\"success\",\"organizationId\":\"default\",\"operators\":[");
+            const char* cur = ujson;
+            const char* end = ujson + ulen;
+            size_t obj_len = 0;
+            const char* obj = NULL;
+            int first = 1;
+            while ((obj = next_json_object(cur, end, &obj_len)) != NULL) {
+                char id[64] = {0}, uname[128] = {0}, name[128] = {0}, role[64] = {0}, till[64] = {0}, status[32] = {0};
+                extract_json_string_field(obj, obj_len, "id", id, sizeof(id));
+                extract_json_string_field(obj, obj_len, "username", uname, sizeof(uname));
+                extract_json_string_field(obj, obj_len, "name", name, sizeof(name));
+                extract_json_string_field(obj, obj_len, "role", role, sizeof(role));
+                extract_json_string_field(obj, obj_len, "tillId", till, sizeof(till));
+                extract_json_string_field(obj, obj_len, "status", status, sizeof(status));
+                if (uname[0]) {
+                    char e_id[128], e_un[256], e_nm[256], e_rl[128], e_tl[128], e_st[64];
+                    json_escape_copy(id, e_id, sizeof(e_id));
+                    json_escape_copy(uname, e_un, sizeof(e_un));
+                    json_escape_copy(name[0] ? name : uname, e_nm, sizeof(e_nm));
+                    json_escape_copy(role[0] ? role : "cashier", e_rl, sizeof(e_rl));
+                    json_escape_copy(till[0] ? till : "Till-01", e_tl, sizeof(e_tl));
+                    json_escape_copy(status[0] ? status : "active", e_st, sizeof(e_st));
+                    w += (size_t)sprintf(out + w, "%s{\"id\":\"%s\",\"username\":\"%s\",\"name\":\"%s\",\"role\":\"%s\",\"tillId\":\"%s\",\"status\":\"%s\"}",
+                        first ? "" : ",", e_id, e_un, e_nm, e_rl, e_tl, e_st);
+                    first = 0;
+                }
+                cur = obj + obj_len;
+            }
+            w += (size_t)sprintf(out + w, "]}");
+            send_http_response(sock, 200, "OK", "application/json; charset=utf-8", out, w);
+            free(out);
+            free(ujson);
+            closesocket(sock);
+            return 0;
+        }
+        if (ujson) free(ujson);
+        if (out) free(out);
+    }
+
+    if (_stricmp(path, "/api/auth/logout") == 0 && _stricmp(method, "POST") == 0) {
+        const char* out = "{\"status\":\"success\",\"message\":\"Logged out successfully\"}";
+        send_http_response(sock, 200, "OK", "application/json; charset=utf-8", out, strlen(out));
+        closesocket(sock);
+        return 0;
+    }
+
+    if (_stricmp(path, "/api/auth/session") == 0 && _stricmp(method, "GET") == 0) {
+        const char* out = "{\"status\":\"active\",\"authenticated\":false}";
+        send_http_response(sock, 200, "OK", "application/json; charset=utf-8", out, strlen(out));
+        closesocket(sock);
+        return 0;
+    }
+
+    if (_stricmp(path, "/api/users/auth/pin") == 0 && _stricmp(method, "POST") == 0) {
+        handle_native_pin_verify(sock, post_data ? post_data : "", post_len);
+        closesocket(sock);
+        return 0;
+    }
+
+    if (_stricmp(path, "/api/users") == 0 && _stricmp(method, "GET") == 0) {
+        size_t ulen = 0;
+        char* ujson = load_users_json_file(&ulen);
+        if (ujson) {
+            char* resp = (char*)malloc(ulen + 128);
+            if (resp) {
+                int rlen = sprintf(resp, "{\"status\":\"success\",\"organizationId\":\"default\",\"users\":%.*s}", (int)ulen, ujson);
+                send_http_response(sock, 200, "OK", "application/json; charset=utf-8", resp, (size_t)rlen);
+                free(resp);
+                free(ujson);
+                closesocket(sock);
+                return 0;
+            }
+            free(ujson);
+        }
+    }
+
+    if (_stricmp(path, "/api/orgs") == 0 || _stricmp(path, "/api/organizations") == 0) {
+        const char* org_resp = "{\"status\":\"success\",\"organizations\":[{\"id\":\"default\",\"name\":\"Main Store / Headquarters\",\"code\":\"HQ-01\",\"businessType\":\"Supermarket & Retail\",\"currency\":\"KES\",\"currencySymbol\":\"KSh\",\"vatRate\":16,\"isDefault\":true}]}";
+        send_http_response(sock, 200, "OK", "application/json; charset=utf-8", org_resp, strlen(org_resp));
+        closesocket(sock);
+        return 0;
+    }
+
     // Route: System State Sync (POST)
     if (_stricmp(path, "/api/system/sync-exe") == 0) {
         if (_stricmp(method, "POST") == 0 && post_data && post_len > 0) {
@@ -549,6 +879,14 @@ static unsigned __stdcall client_thread(void* sock_ptr) {
         }
     }
 
+    // Guard: Never serve SPA HTML for unmatched /api/* endpoints
+    if (_strnicmp(path, "/api/", 5) == 0) {
+        const char* api_nf = "{\"error\":\"API endpoint not found\"}";
+        send_http_response(sock, 404, "Not Found", "application/json; charset=utf-8", api_nf, strlen(api_nf));
+        closesocket(sock);
+        return 0;
+    }
+
     // SPA Route Fallback: if no extension, serve index.html
     if (!strchr(path, '.')) {
         const char* res_data = NULL;
@@ -619,7 +957,7 @@ static int get_app_path_from_registry(HKEY root_key, const char* subkey, char* o
 // Launch dedicated Standalone App Window (Without browser tabs, navigation, or URL address bar)
 static void launch_pos_window(int port) {
     char url[128];
-    snprintf(url, sizeof(url), "http://127.0.0.1:%d", port);
+    snprintf(url, sizeof(url), "http://127.0.0.1:%d/?standalone=1", port);
 
     char app_arg[512];
     snprintf(app_arg, sizeof(app_arg), "--app=%s --window-size=1280,840 --disable-save-password-bubble --disable-pinch --disable-devtools --no-first-run --app-id=PoketStarPOS", url);

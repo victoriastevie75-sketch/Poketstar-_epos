@@ -1,0 +1,1040 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public operator and owner account display record linked to Firebase Authentication.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "cashier", "clerk"]
+        },
+        "activeOrgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "activeOrgId", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated private PII record for an authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted system administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Tenant retail store or branch workspace holding isolated POS system data.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "businessType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 8
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "taxPin": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "vatRate": {
+          "type": "number"
+        },
+        "receiptHeader": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "receiptFooter": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "code",
+        "businessType",
+        "region",
+        "timezone",
+        "currency",
+        "currencySymbol",
+        "phone",
+        "email",
+        "address",
+        "taxPin",
+        "vatRate",
+        "receiptHeader",
+        "receiptFooter",
+        "isDefault",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory catalog item with pricing, tax rate, stock quantity, and barcode.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "barcode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "buyingPrice": {
+          "type": "number"
+        },
+        "price": {
+          "type": "number"
+        },
+        "qty": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "taxRate": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "name",
+        "barcode",
+        "buyingPrice",
+        "price",
+        "qty",
+        "category",
+        "taxRate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Completed or voided POS sales transaction and receipt record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cashier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cashierId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "tillId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "tax": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "mpesa", "card", "split", "credit"]
+        },
+        "tendered": {
+          "type": "number"
+        },
+        "change": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "voided"]
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "ref",
+        "cashier",
+        "cashierId",
+        "tillId",
+        "items",
+        "subtotal",
+        "tax",
+        "discount",
+        "total",
+        "paymentMethod",
+        "tendered",
+        "change",
+        "status",
+        "timestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HeldSale": {
+      "title": "HeldSale",
+      "description": "Suspended or parked POS cart waiting to be resumed or discarded.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["held", "resumed", "discarded"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "items",
+        "subtotal",
+        "timestamp",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoidedSale": {
+      "title": "VoidedSale",
+      "description": "Audit record of a voided sale and inventory restock event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cashier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "amount": {
+          "type": "number"
+        },
+        "items": {
+          "type": "array"
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "ref",
+        "cashier",
+        "reason",
+        "amount",
+        "items",
+        "timestamp",
+        "createdAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer B2B credit invoice or supplier wholesale purchase order.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["CUSTOMER_INVOICE", "SUPPLIER_PURCHASE"]
+        },
+        "partyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "partyPin": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "terms": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "vat16": {
+          "type": "number"
+        },
+        "exempt": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UNPAID / CREDIT", "PARTIAL", "PAID", "CANCELLED"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "type",
+        "partyName",
+        "partyPin",
+        "date",
+        "dueDate",
+        "terms",
+        "items",
+        "subtotal",
+        "vat16",
+        "exempt",
+        "total",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Store operator roster display document without sensitive PII or credentials.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "cashier", "clerk"]
+        },
+        "tillId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "permissions": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "username",
+        "name",
+        "role",
+        "tillId",
+        "status",
+        "permissions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffCredentials": {
+      "title": "StaffCredentials",
+      "description": "Isolated staff PII and terminal PIN record.",
+      "type": "object",
+      "properties": {
+        "staffId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["staffId", "orgId", "ownerUid", "phone", "email", "pinHash", "updatedAt"]
+    },
+    "PosSettings": {
+      "title": "PosSettings",
+      "description": "Terminal printer, receipt template, and theme preferences for an organization.",
+      "type": "object",
+      "properties": {
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "white"]
+        },
+        "activePrinterDriverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "printerWidth": {
+          "type": "string",
+          "enum": ["58mm", "80mm"]
+        },
+        "receiptSize": {
+          "type": "string",
+          "enum": ["small", "regular", "large", "xl"]
+        },
+        "receiptFormat": {
+          "type": "string",
+          "enum": ["compact", "standard"]
+        },
+        "autoPrint": {
+          "type": "boolean"
+        },
+        "printSound": {
+          "type": "boolean"
+        },
+        "spoolServer": {
+          "type": "boolean"
+        },
+        "silentPrintMode": {
+          "type": "boolean"
+        },
+        "storeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "storeAddress": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "poBox": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "vatPin": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "terminalName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "returnPolicy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "footer1": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "footer2": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orgId",
+        "ownerUid",
+        "theme",
+        "activePrinterDriverId",
+        "printerWidth",
+        "receiptSize",
+        "receiptFormat",
+        "autoPrint",
+        "printSound",
+        "spoolServer",
+        "silentPrintMode",
+        "storeName",
+        "storeAddress",
+        "poBox",
+        "mobile",
+        "vatPin",
+        "terminalName",
+        "returnPolicy",
+        "footer1",
+        "footer2",
+        "updatedAt"
+      ]
+    },
+    "PrinterDriver": {
+      "title": "PrinterDriver",
+      "description": "Custom or system ESC/POS thermal printer driver profile.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "emulation": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "width": {
+          "type": "string",
+          "enum": ["58mm", "80mm"]
+        },
+        "columns": {
+          "type": "number"
+        },
+        "baudRate": {
+          "type": "number"
+        },
+        "initCommand": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cutCommand": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "drawerKick": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "codepage": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "feedLines": {
+          "type": "number"
+        },
+        "isBuiltIn": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgId",
+        "ownerUid",
+        "name",
+        "brand",
+        "emulation",
+        "width",
+        "columns",
+        "baudRate",
+        "initCommand",
+        "cutCommand",
+        "drawerKick",
+        "codepage",
+        "feedLines",
+        "isBuiltIn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable database and terminal security event record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "event": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "WARNING", "CRITICAL"]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orgId", "ownerUid", "event", "severity", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Authenticated user display profiles"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner-only PII documents for authenticated users"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator grant records"
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Store/branch workspaces owning all POS operational subcollections"
+    },
+    "/organizations/{orgId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Store inventory product catalog"
+    },
+    "/organizations/{orgId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Completed and voided sales receipts"
+    },
+    "/organizations/{orgId}/heldSales/{holdId}": {
+      "schema": { "$ref": "#/entities/HeldSale" },
+      "description": "Held/parked POS carts"
+    },
+    "/organizations/{orgId}/voidedSales/{voidId}": {
+      "schema": { "$ref": "#/entities/VoidedSale" },
+      "description": "Voided sales audit trail"
+    },
+    "/organizations/{orgId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Customer invoices and supplier purchases"
+    },
+    "/organizations/{orgId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Store operator roster entries"
+    },
+    "/organizations/{orgId}/staff/{staffId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/StaffCredentials" },
+      "description": "Isolated PII and PIN hashes for store operators"
+    },
+    "/organizations/{orgId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PosSettings" },
+      "description": "POS terminal settings and receipt templates"
+    },
+    "/organizations/{orgId}/printerDrivers/{driverId}": {
+      "schema": { "$ref": "#/entities/PrinterDriver" },
+      "description": "Thermal ESC/POS printer driver profiles"
+    },
+    "/organizations/{orgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable terminal security and sync audit logs"
+    }
+  }
+}

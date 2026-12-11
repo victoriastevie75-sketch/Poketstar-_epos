@@ -301,6 +301,347 @@ public:
 };
 
 // ============================================================================
+// Standalone User Registry & Credential Verification Service
+// ============================================================================
+class UserAuthService {
+private:
+    std::string m_usersPath;
+    std::mutex m_mutex;
+
+    static std::string ToLowerTrimmed(const std::string& s) {
+        size_t start = 0;
+        while (start < s.size() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n')) start++;
+        size_t end = s.size();
+        while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n')) end--;
+        std::string out = s.substr(start, end - start);
+        std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return out;
+    }
+
+    static std::string Trimmed(const std::string& s) {
+        size_t start = 0;
+        while (start < s.size() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n')) start++;
+        size_t end = s.size();
+        while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n')) end--;
+        return s.substr(start, end - start);
+    }
+
+    static std::string JsonEscape(const std::string& s) {
+        std::string out;
+        out.reserve(s.size() + 8);
+        for (char c : s) {
+            if (c == '"') out += "\\\"";
+            else if (c == '\\') out += "\\\\";
+            else if (c == '\n') out += "\\n";
+            else if (c == '\r') out += "\\r";
+            else if (c == '\t') out += "\\t";
+            else out.push_back(c);
+        }
+        return out;
+    }
+
+    static std::vector<std::string> SplitJsonObjects(const std::string& jsonArray) {
+        std::vector<std::string> objs;
+        bool inStr = false;
+        bool esc = false;
+        int depth = 0;
+        size_t objStart = std::string::npos;
+
+        for (size_t i = 0; i < jsonArray.size(); ++i) {
+            char c = jsonArray[i];
+            if (esc) {
+                esc = false;
+                continue;
+            }
+            if (inStr) {
+                if (c == '\\') esc = true;
+                else if (c == '"') inStr = false;
+                continue;
+            }
+            if (c == '"') {
+                inStr = true;
+                continue;
+            }
+            if (c == '{') {
+                if (depth == 0) objStart = i;
+                depth++;
+            } else if (c == '}') {
+                if (depth > 0) {
+                    depth--;
+                    if (depth == 0 && objStart != std::string::npos) {
+                        objs.push_back(jsonArray.substr(objStart, i - objStart + 1));
+                        objStart = std::string::npos;
+                    }
+                }
+            }
+        }
+        return objs;
+    }
+
+    static std::string ExtractRawJsonArray(const std::string& jsonObj, const std::string& key) {
+        std::string pattern = "\"" + key + "\"";
+        size_t pos = jsonObj.find(pattern);
+        if (pos == std::string::npos) return "";
+        pos = jsonObj.find(':', pos + pattern.size());
+        if (pos == std::string::npos) return "";
+        pos++;
+        while (pos < jsonObj.size() && (jsonObj[pos] == ' ' || jsonObj[pos] == '\t' || jsonObj[pos] == '\r' || jsonObj[pos] == '\n')) pos++;
+        if (pos >= jsonObj.size() || jsonObj[pos] != '[') return "";
+        size_t start = pos;
+        bool inStr = false;
+        bool esc = false;
+        int depth = 0;
+        for (size_t i = start; i < jsonObj.size(); ++i) {
+            char c = jsonObj[i];
+            if (esc) { esc = false; continue; }
+            if (inStr) {
+                if (c == '\\') esc = true;
+                else if (c == '"') inStr = false;
+                continue;
+            }
+            if (c == '"') { inStr = true; continue; }
+            if (c == '[') depth++;
+            else if (c == ']') {
+                depth--;
+                if (depth == 0) return jsonObj.substr(start, i - start + 1);
+            }
+        }
+        return "";
+    }
+
+    static std::string DefaultUsersJson() {
+        return "[{\"id\":\"USR-001\",\"username\":\"admin\",\"name\":\"Stevie Administrator\",\"role\":\"admin\",\"pin\":\"1234\",\"tillId\":\"Till-01\",\"status\":\"active\",\"phone\":\"+254700000001\",\"email\":\"admin@poketstar.com\",\"permissions\":[\"sales\",\"discounts\",\"refunds\",\"inventory\",\"reports\",\"users\"]}]";
+    }
+
+    std::string LoadUsersJsonUnlocked() {
+        std::string content;
+        if (ResourceManager::FileExists(m_usersPath) && ResourceManager::ReadFile(m_usersPath, content)) {
+            if (content.find('{') != std::string::npos) return content;
+        }
+        std::string def = DefaultUsersJson();
+        ResourceManager::WriteFile(m_usersPath, def);
+        return def;
+    }
+
+public:
+    explicit UserAuthService(std::string usersPath) : m_usersPath(std::move(usersPath)) {}
+
+    std::string ReadUsersArrayJson() {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return LoadUsersJsonUnlocked();
+    }
+
+    std::string GetSafeOperatorsJson() {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string raw = LoadUsersJsonUnlocked();
+        auto objs = SplitJsonObjects(raw);
+        std::ostringstream ss;
+        ss << "{\"status\":\"success\",\"organizationId\":\"default\",\"operators\":[";
+        bool first = true;
+        for (const auto& obj : objs) {
+            std::string uname = ThermalPrinterService::ExtractJsonString(obj, "username");
+            if (uname.empty()) continue;
+            std::string id = ThermalPrinterService::ExtractJsonString(obj, "id");
+            std::string name = ThermalPrinterService::ExtractJsonString(obj, "name");
+            std::string role = ThermalPrinterService::ExtractJsonString(obj, "role");
+            std::string till = ThermalPrinterService::ExtractJsonString(obj, "tillId");
+            std::string status = ThermalPrinterService::ExtractJsonString(obj, "status");
+            if (name.empty()) name = uname;
+            if (role.empty()) role = "cashier";
+            if (till.empty()) till = "Till-01";
+            if (status.empty()) status = "active";
+            if (!first) ss << ",";
+            first = false;
+            ss << "{\"id\":\"" << JsonEscape(id) << "\","
+               << "\"username\":\"" << JsonEscape(uname) << "\","
+               << "\"name\":\"" << JsonEscape(name) << "\","
+               << "\"role\":\"" << JsonEscape(role) << "\","
+               << "\"tillId\":\"" << JsonEscape(till) << "\","
+               << "\"status\":\"" << JsonEscape(status) << "\"}";
+        }
+        ss << "]}";
+        return ss.str();
+    }
+
+    int VerifyLogin(const std::string& body, std::string& outJson) {
+        std::string rawId = ThermalPrinterService::ExtractJsonString(body, "username");
+        if (rawId.empty()) rawId = ThermalPrinterService::ExtractJsonString(body, "name");
+        std::string secret = ThermalPrinterService::ExtractJsonString(body, "password");
+        if (secret.empty()) secret = ThermalPrinterService::ExtractJsonString(body, "pin");
+        std::string reqTill = ThermalPrinterService::ExtractJsonString(body, "tillId");
+
+        std::string cleanId = ToLowerTrimmed(rawId);
+        std::string cleanSecret = Trimmed(secret);
+        if (cleanId.empty() || cleanSecret.empty()) {
+            outJson = "{\"error\":\"Operator username and security PIN/password are required.\"}";
+            return 400;
+        }
+
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string raw = LoadUsersJsonUnlocked();
+        auto objs = SplitJsonObjects(raw);
+
+        for (const auto& obj : objs) {
+            std::string uname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "username"));
+            std::string name = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "name"));
+            std::string email = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "email"));
+            std::string pin = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "pin"));
+            if (pin.empty()) pin = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "password"));
+
+            bool idMatch = (!uname.empty() && uname == cleanId) || (!name.empty() && name == cleanId) || (!email.empty() && email == cleanId);
+            if (idMatch && pin == cleanSecret) {
+                std::string status = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "status"));
+                if (status == "suspended") {
+                    outJson = "{\"error\":\"Account is currently suspended. Please contact the administrator.\"}";
+                    return 403;
+                }
+                std::string id = ThermalPrinterService::ExtractJsonString(obj, "id");
+                std::string origUname = ThermalPrinterService::ExtractJsonString(obj, "username");
+                std::string origName = ThermalPrinterService::ExtractJsonString(obj, "name");
+                std::string role = ThermalPrinterService::ExtractJsonString(obj, "role");
+                std::string till = !reqTill.empty() ? reqTill : ThermalPrinterService::ExtractJsonString(obj, "tillId");
+                std::string perms = ExtractRawJsonArray(obj, "permissions");
+                if (id.empty()) id = "USR-001";
+                if (origName.empty()) origName = origUname;
+                if (role.empty()) role = "cashier";
+                if (till.empty()) till = "Till-01";
+                if (perms.empty()) perms = "[\"sales\"]";
+
+                std::ostringstream ss;
+                ss << "{\"status\":\"success\","
+                   << "\"message\":\"Welcome, " << JsonEscape(origName) << "!\","
+                   << "\"user\":{"
+                   << "\"id\":\"" << JsonEscape(id) << "\","
+                   << "\"username\":\"" << JsonEscape(origUname) << "\","
+                   << "\"name\":\"" << JsonEscape(origName) << "\","
+                   << "\"role\":\"" << JsonEscape(role) << "\","
+                   << "\"tillId\":\"" << JsonEscape(till) << "\","
+                   << "\"organizationId\":\"default\","
+                   << "\"status\":\"active\","
+                   << "\"permissions\":" << perms
+                   << "},"
+                   << "\"token\":\"native-local-" << JsonEscape(id) << "-" << std::to_string(time(NULL)) << "\"}";
+                outJson = ss.str();
+                return 200;
+            }
+        }
+
+        outJson = "{\"error\":\"Invalid operator credentials. Please verify your username and password/PIN.\"}";
+        return 401;
+    }
+
+    int VerifyPinSwitch(const std::string& body, std::string& outJson) {
+        std::string targetId = Trimmed(ThermalPrinterService::ExtractJsonString(body, "userId"));
+        std::string targetUname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(body, "username"));
+        std::string enteredPin = Trimmed(ThermalPrinterService::ExtractJsonString(body, "pin"));
+        if ((targetId.empty() && targetUname.empty()) || enteredPin.empty()) {
+            outJson = "{\"authenticated\":false,\"error\":\"Operator ID and PIN are required.\"}";
+            return 400;
+        }
+
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string raw = LoadUsersJsonUnlocked();
+        auto objs = SplitJsonObjects(raw);
+        for (const auto& obj : objs) {
+            std::string id = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "id"));
+            std::string uname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "username"));
+            std::string pin = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "pin"));
+            if (pin.empty()) pin = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "password"));
+            bool idMatch = (!targetId.empty() && id == targetId) || (!targetUname.empty() && uname == targetUname);
+            if (idMatch && pin == enteredPin) {
+                std::string status = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "status"));
+                if (status == "suspended") {
+                    outJson = "{\"authenticated\":false,\"error\":\"Account is suspended.\"}";
+                    return 403;
+                }
+                std::string origUname = ThermalPrinterService::ExtractJsonString(obj, "username");
+                std::string origName = ThermalPrinterService::ExtractJsonString(obj, "name");
+                std::string role = ThermalPrinterService::ExtractJsonString(obj, "role");
+                std::string till = ThermalPrinterService::ExtractJsonString(obj, "tillId");
+                std::string perms = ExtractRawJsonArray(obj, "permissions");
+                if (perms.empty()) perms = "[\"sales\"]";
+                std::ostringstream ss;
+                ss << "{\"authenticated\":true,\"user\":{\"id\":\"" << JsonEscape(id) << "\","
+                   << "\"username\":\"" << JsonEscape(origUname) << "\","
+                   << "\"name\":\"" << JsonEscape(origName) << "\","
+                   << "\"role\":\"" << JsonEscape(role) << "\","
+                   << "\"tillId\":\"" << JsonEscape(till.empty() ? "Till-01" : till) << "\","
+                   << "\"permissions\":" << perms << "}}";
+                outJson = ss.str();
+                return 200;
+            }
+        }
+        outJson = "{\"authenticated\":false,\"error\":\"Incorrect PIN.\"}";
+        return 401;
+    }
+
+    void SyncUsersFromSystemState(const std::string& stateBody) {
+        std::string usersArr = ExtractRawJsonArray(stateBody, "users");
+        if (usersArr.size() > 10 && usersArr.find("\"username\"") != std::string::npos) {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            ResourceManager::WriteFile(m_usersPath, usersArr);
+        }
+    }
+
+    void UpsertUser(const std::string& userBody) {
+        if (userBody.find('{') == std::string::npos) return;
+        std::string newId = Trimmed(ThermalPrinterService::ExtractJsonString(userBody, "id"));
+        std::string newUname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(userBody, "username"));
+        if (newId.empty() && newUname.empty()) return;
+
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string raw = LoadUsersJsonUnlocked();
+        auto objs = SplitJsonObjects(raw);
+        bool replaced = false;
+        std::vector<std::string> nextObjs;
+        for (const auto& obj : objs) {
+            std::string oid = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "id"));
+            std::string ouname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "username"));
+            if ((!newId.empty() && oid == newId) || (!newUname.empty() && ouname == newUname)) {
+                nextObjs.push_back(userBody);
+                replaced = true;
+            } else {
+                nextObjs.push_back(obj);
+            }
+        }
+        if (!replaced) nextObjs.push_back(userBody);
+        std::ostringstream ss;
+        ss << "[";
+        for (size_t i = 0; i < nextObjs.size(); ++i) {
+            if (i > 0) ss << ",";
+            ss << nextObjs[i];
+        }
+        ss << "]";
+        ResourceManager::WriteFile(m_usersPath, ss.str());
+    }
+
+    void DeleteUserById(const std::string& targetId) {
+        if (targetId.empty()) return;
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string raw = LoadUsersJsonUnlocked();
+        auto objs = SplitJsonObjects(raw);
+        std::vector<std::string> nextObjs;
+        std::string lowTarget = ToLowerTrimmed(targetId);
+        for (const auto& obj : objs) {
+            std::string oid = Trimmed(ThermalPrinterService::ExtractJsonString(obj, "id"));
+            std::string ouname = ToLowerTrimmed(ThermalPrinterService::ExtractJsonString(obj, "username"));
+            if (oid != targetId && ouname != lowTarget) {
+                nextObjs.push_back(obj);
+            }
+        }
+        if (nextObjs.empty()) return;
+        std::ostringstream ss;
+        ss << "[";
+        for (size_t i = 0; i < nextObjs.size(); ++i) {
+            if (i > 0) ss << ",";
+            ss << nextObjs[i];
+        }
+        ss << "]";
+        ResourceManager::WriteFile(m_usersPath, ss.str());
+    }
+};
+
+// ============================================================================
 // HTTP Request & Response Abstractions
 // ============================================================================
 struct HttpRequest {
@@ -429,7 +770,7 @@ public:
 
     static void Launch(int port) {
         std::string browser = FindBrowserExecutable();
-        std::string url = "http://127.0.0.1:" + std::to_string(port);
+        std::string url = "http://127.0.0.1:" + std::to_string(port) + "/?standalone=1";
         std::string args = "--app=" + url + " --window-size=1280,840 "
                            "--disable-save-password-bubble --disable-pinch --disable-devtools --no-first-run --app-id=PoketStarPOS";
 
@@ -457,6 +798,7 @@ class HttpServer {
 private:
     Config m_config;
     std::unique_ptr<SalesDatabase> m_salesDb;
+    std::unique_ptr<UserAuthService> m_authService;
     std::atomic<bool> m_running{false};
     SOCKET m_listenSock = INVALID_SOCKET;
     std::thread m_acceptThread;
@@ -464,7 +806,8 @@ private:
 public:
     explicit HttpServer(Config config)
         : m_config(std::move(config)),
-          m_salesDb(std::make_unique<SalesDatabase>(m_config.exeDir + "\\sales_database.json")) {}
+          m_salesDb(std::make_unique<SalesDatabase>(m_config.exeDir + "\\sales_database.json")),
+          m_authService(std::make_unique<UserAuthService>(m_config.exeDir + "\\users.json")) {}
 
     ~HttpServer() {
         Stop();
@@ -672,15 +1015,87 @@ private:
             return;
         }
 
-        // 5. System State Sync
+        // 5. Authentication & Staff Registry (Standalone Desktop Verification)
+        if (req.path == "/api/auth/operators" && req.method == "GET") {
+            HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", m_authService->GetSafeOperatorsJson());
+            return;
+        }
+
+        if (req.path == "/api/auth/login" && req.method == "POST") {
+            std::string respJson;
+            int code = m_authService->VerifyLogin(req.body, respJson);
+            const char* statusText = (code == 200) ? "OK" : (code == 400 ? "Bad Request" : (code == 403 ? "Forbidden" : "Unauthorized"));
+            HttpResponse::Send(sock, code, statusText, "application/json; charset=utf-8", respJson);
+            return;
+        }
+
+        if (req.path == "/api/auth/logout" && req.method == "POST") {
+            HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"success\",\"message\":\"Logged out successfully\"}");
+            return;
+        }
+
+        if (req.path == "/api/auth/session" && req.method == "GET") {
+            HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"active\",\"authenticated\":false}");
+            return;
+        }
+
+        if (req.path == "/api/users/auth/pin" && req.method == "POST") {
+            std::string respJson;
+            int code = m_authService->VerifyPinSwitch(req.body, respJson);
+            const char* statusText = (code == 200) ? "OK" : (code == 400 ? "Bad Request" : (code == 403 ? "Forbidden" : "Unauthorized"));
+            HttpResponse::Send(sock, code, statusText, "application/json; charset=utf-8", respJson);
+            return;
+        }
+
+        if (req.path == "/api/users") {
+            if (req.method == "GET") {
+                std::string arr = m_authService->ReadUsersArrayJson();
+                HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"success\",\"organizationId\":\"default\",\"users\":" + arr + "}");
+                return;
+            }
+            if (req.method == "POST") {
+                m_authService->UpsertUser(req.body);
+                HttpResponse::Send(sock, 201, "Created", "application/json; charset=utf-8", "{\"status\":\"success\",\"message\":\"User saved\"}");
+                return;
+            }
+        }
+
+        if (req.path.rfind("/api/users/", 0) == 0) {
+            std::string uid = req.path.substr(11);
+            if (req.method == "PUT") {
+                if (req.body.find("\"id\"") == std::string::npos && !uid.empty()) {
+                    // Preserve id context if partial update
+                    std::string augmented = "{\"id\":\"" + uid + "\"," + (req.body.size() > 1 ? req.body.substr(1) : "}");
+                    m_authService->UpsertUser(augmented);
+                } else {
+                    m_authService->UpsertUser(req.body);
+                }
+                HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"success\",\"message\":\"User updated\"}");
+                return;
+            }
+            if (req.method == "DELETE") {
+                m_authService->DeleteUserById(uid);
+                HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"success\",\"message\":\"User removed\"}");
+                return;
+            }
+        }
+
+        if (req.path == "/api/orgs" || req.path == "/api/organizations") {
+            HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8",
+                "{\"status\":\"success\",\"organizations\":[{\"id\":\"default\",\"name\":\"Main Store / Headquarters\",\"code\":\"HQ-01\",\"businessType\":\"Supermarket & Retail\",\"currency\":\"KES\",\"currencySymbol\":\"KSh\",\"vatRate\":16,\"isDefault\":true}]}");
+            return;
+        }
+
+        // 6. System State Sync
         if (req.path == "/api/system/sync-exe" && req.method == "POST") {
             std::string stateFile = m_config.exeDir + "\\system-state.json";
             ResourceManager::WriteFile(stateFile, req.body);
+            m_authService->SyncUsersFromSystemState(req.body);
             HttpResponse::Send(sock, 200, "OK", "application/json; charset=utf-8", "{\"status\":\"success\",\"engine\":\"C++ Native Win32\"}");
             return;
         }
 
-        // 6. Diagnostics & Health
+        // 7. Diagnostics & Health
         if (req.path == "/health" || req.path == "/api/health") {
             std::ostringstream ss;
             ss << "{\"status\":\"ok\",\"engine\":\"PoketStar-CPP-Native/3.0\",\"port\":" << m_config.port << ",\"compiler\":\"Modern C++ (Win32)\"}";
@@ -688,7 +1103,7 @@ private:
             return;
         }
 
-        // 7. Static Files on Disk
+        // 8. Static Files on Disk
         std::string rel = (req.path.front() == '/' || req.path.front() == '\\') ? req.path.substr(1) : req.path;
         std::replace(rel.begin(), rel.end(), '/', '\\');
 
@@ -703,6 +1118,12 @@ private:
         std::string candidateWeb = m_config.exeDir + "\\web\\" + rel;
         if (ResourceManager::FileExists(candidateWeb) && ResourceManager::ReadFile(candidateWeb, content)) {
             HttpResponse::Send(sock, 200, "OK", HttpResponse::GetMimeType(candidateWeb), content);
+            return;
+        }
+
+        // Guard: Never serve SPA HTML for unmatched API endpoints
+        if (req.path.rfind("/api/", 0) == 0) {
+            HttpResponse::Send(sock, 404, "Not Found", "application/json; charset=utf-8", "{\"error\":\"API endpoint not found\"}");
             return;
         }
 

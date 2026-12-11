@@ -1,0 +1,757 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== GLOBAL HARDENED PRIMITIVES =====
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'victoriastevie75@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function orgExists(orgId) {
+      return exists(/databases/$(database)/documents/organizations/$(orgId));
+    }
+
+    function isOrgOwner(orgId) {
+      return isVerifiedUser() &&
+        orgExists(orgId) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid;
+    }
+
+    // ===== ENTITY VALIDATION BLUEPRINTS (SYNCHRONIZED WITH firebase-blueprint.json) =====
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'activeOrgId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'activeOrgId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'manager', 'cashier', 'clerk'] &&
+        isValidId(data.activeOrgId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'code', 'businessType', 'region', 'timezone',
+          'currency', 'currencySymbol', 'phone', 'email', 'address', 'taxPin',
+          'vatRate', 'receiptHeader', 'receiptFooter', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'code', 'businessType', 'region', 'timezone',
+          'currency', 'currencySymbol', 'phone', 'email', 'address', 'taxPin',
+          'vatRate', 'receiptHeader', 'receiptFooter', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+        data.businessType is string && data.businessType.size() <= 80 &&
+        data.region is string && data.region.size() <= 60 &&
+        data.timezone is string && data.timezone.size() <= 60 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 12 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.address is string && data.address.size() <= 240 &&
+        data.taxPin is string && data.taxPin.size() <= 40 &&
+        data.vatRate is number && data.vatRate >= 0 && data.vatRate <= 100 &&
+        data.receiptHeader is string && data.receiptHeader.size() <= 160 &&
+        data.receiptFooter is string && data.receiptFooter.size() <= 240 &&
+        data.isDefault is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'name', 'barcode', 'buyingPrice',
+          'price', 'qty', 'category', 'taxRate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'name', 'barcode', 'buyingPrice',
+          'price', 'qty', 'category', 'taxRate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 80 &&
+        data.buyingPrice is number && data.buyingPrice >= 0 &&
+        data.price is number && data.price >= 0 &&
+        data.qty is number && data.qty >= 0 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'ref', 'cashier', 'cashierId', 'tillId',
+          'items', 'subtotal', 'tax', 'discount', 'total', 'paymentMethod',
+          'tendered', 'change', 'status', 'timestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'ref', 'cashier', 'cashierId', 'tillId',
+          'items', 'subtotal', 'tax', 'discount', 'total', 'paymentMethod',
+          'tendered', 'change', 'status', 'timestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.ref is string && data.ref.size() >= 1 && data.ref.size() <= 64 &&
+        data.cashier is string && data.cashier.size() >= 1 && data.cashier.size() <= 120 &&
+        data.cashierId is string && data.cashierId.size() >= 1 && data.cashierId.size() <= 128 &&
+        data.tillId is string && data.tillId.size() >= 1 && data.tillId.size() <= 40 &&
+        data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.tax is number && data.tax >= 0 &&
+        data.discount is number && data.discount >= 0 &&
+        data.total is number && data.total >= 0 &&
+        data.paymentMethod in ['cash', 'mpesa', 'card', 'split', 'credit'] &&
+        data.tendered is number && data.tendered >= 0 &&
+        data.change is number && data.change >= 0 &&
+        data.status in ['completed', 'voided'] &&
+        data.timestamp is string && data.timestamp.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHeldSale(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'items', 'subtotal', 'timestamp', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'items', 'subtotal', 'timestamp', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.timestamp is string && data.timestamp.size() <= 64 &&
+        data.status in ['held', 'resumed', 'discarded'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVoidedSale(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'ref', 'cashier', 'reason', 'amount', 'items', 'timestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'ref', 'cashier', 'reason', 'amount', 'items', 'timestamp', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.ref is string && data.ref.size() >= 1 && data.ref.size() <= 64 &&
+        data.cashier is string && data.cashier.size() >= 1 && data.cashier.size() <= 120 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+        data.amount is number && data.amount >= 0 &&
+        data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.timestamp is string && data.timestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'type', 'partyName', 'partyPin', 'date', 'dueDate',
+          'terms', 'items', 'subtotal', 'vat16', 'exempt', 'total', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'type', 'partyName', 'partyPin', 'date', 'dueDate',
+          'terms', 'items', 'subtotal', 'vat16', 'exempt', 'total', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.type in ['CUSTOMER_INVOICE', 'SUPPLIER_PURCHASE'] &&
+        data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 160 &&
+        data.partyPin is string && data.partyPin.size() <= 64 &&
+        data.date is string && data.date.size() <= 40 &&
+        data.dueDate is string && data.dueDate.size() <= 40 &&
+        data.terms is string && data.terms.size() <= 80 &&
+        data.items is list && data.items.size() <= 100 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.vat16 is number && data.vat16 >= 0 &&
+        data.exempt is number && data.exempt >= 0 &&
+        data.total is number && data.total >= 0 &&
+        data.status in ['UNPAID / CREDIT', 'PARTIAL', 'PAID', 'CANCELLED'] &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'username', 'name', 'role', 'tillId',
+          'status', 'permissions', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'username', 'name', 'role', 'tillId',
+          'status', 'permissions', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.role in ['admin', 'manager', 'cashier', 'clerk'] &&
+        data.tillId is string && data.tillId.size() >= 1 && data.tillId.size() <= 40 &&
+        data.status in ['active', 'suspended'] &&
+        data.permissions is list && data.permissions.size() <= 12 && (data.permissions.size() == 0 || data.permissions[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffCredentials(data) {
+      return data.keys().hasAll(['staffId', 'orgId', 'ownerUid', 'phone', 'email', 'pinHash', 'updatedAt']) &&
+        data.keys().hasOnly(['staffId', 'orgId', 'ownerUid', 'phone', 'email', 'pinHash', 'updatedAt']) &&
+        isValidId(data.staffId) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.pinHash is string && data.pinHash.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPosSettings(data) {
+      return data.keys().hasAll([
+          'orgId', 'ownerUid', 'theme', 'activePrinterDriverId', 'printerWidth',
+          'receiptSize', 'receiptFormat', 'autoPrint', 'printSound', 'spoolServer',
+          'silentPrintMode', 'storeName', 'storeAddress', 'poBox', 'mobile',
+          'vatPin', 'terminalName', 'returnPolicy', 'footer1', 'footer2', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orgId', 'ownerUid', 'theme', 'activePrinterDriverId', 'printerWidth',
+          'receiptSize', 'receiptFormat', 'autoPrint', 'printSound', 'spoolServer',
+          'silentPrintMode', 'storeName', 'storeAddress', 'poBox', 'mobile',
+          'vatPin', 'terminalName', 'returnPolicy', 'footer1', 'footer2', 'updatedAt'
+        ]) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.theme in ['dark', 'white'] &&
+        data.activePrinterDriverId is string && data.activePrinterDriverId.size() >= 1 && data.activePrinterDriverId.size() <= 128 &&
+        data.printerWidth in ['58mm', '80mm'] &&
+        data.receiptSize in ['small', 'regular', 'large', 'xl'] &&
+        data.receiptFormat in ['compact', 'standard'] &&
+        data.autoPrint is bool &&
+        data.printSound is bool &&
+        data.spoolServer is bool &&
+        data.silentPrintMode is bool &&
+        data.storeName is string && data.storeName.size() <= 120 &&
+        data.storeAddress is string && data.storeAddress.size() <= 200 &&
+        data.poBox is string && data.poBox.size() <= 120 &&
+        data.mobile is string && data.mobile.size() <= 40 &&
+        data.vatPin is string && data.vatPin.size() <= 60 &&
+        data.terminalName is string && data.terminalName.size() <= 60 &&
+        data.returnPolicy is string && data.returnPolicy.size() <= 200 &&
+        data.footer1 is string && data.footer1.size() <= 160 &&
+        data.footer2 is string && data.footer2.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrinterDriver(data) {
+      return data.keys().hasAll([
+          'id', 'orgId', 'ownerUid', 'name', 'brand', 'emulation', 'width', 'columns',
+          'baudRate', 'initCommand', 'cutCommand', 'drawerKick', 'codepage', 'feedLines',
+          'isBuiltIn', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orgId', 'ownerUid', 'name', 'brand', 'emulation', 'width', 'columns',
+          'baudRate', 'initCommand', 'cutCommand', 'drawerKick', 'codepage', 'feedLines',
+          'isBuiltIn', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.brand is string && data.brand.size() <= 60 &&
+        data.emulation is string && data.emulation.size() <= 40 &&
+        data.width in ['58mm', '80mm'] &&
+        data.columns is number && data.columns >= 16 && data.columns <= 120 &&
+        data.baudRate is number && data.baudRate >= 1200 && data.baudRate <= 921600 &&
+        data.initCommand is string && data.initCommand.size() <= 40 &&
+        data.cutCommand is string && data.cutCommand.size() <= 40 &&
+        data.drawerKick is string && data.drawerKick.size() <= 40 &&
+        data.codepage is string && data.codepage.size() <= 32 &&
+        data.feedLines is number && data.feedLines >= 0 && data.feedLines <= 20 &&
+        data.isBuiltIn is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'orgId', 'ownerUid', 'event', 'severity', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'orgId', 'ownerUid', 'event', 'severity', 'detail', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isValidId(data.ownerUid) &&
+        data.event is string && data.event.size() >= 1 && data.event.size() <= 80 &&
+        data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+        data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // ===== BOOTSTRAP CONNECTION PROBE =====
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // ===== ADMIN GRANTS COLLECTION =====
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && (adminId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // ===== USERS PUBLIC & PRIVATE PII SPLIT =====
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() &&
+        isValidUserPublic(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (userId == request.auth.uid && incoming().role in ['cashier', 'clerk'])
+        );
+      allow update: if isValidId(userId) && isVerifiedUser() &&
+        isValidUserPublic(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            userId == request.auth.uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeOrgId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && (userId == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin()) && (userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isVerifiedUser() &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time &&
+          (userId == request.auth.uid || isAdmin());
+        allow update: if isValidId(userId) && isValidId(docId) && isVerifiedUser() &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              userId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && (userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // ===== ORGANIZATIONS (MASTER SOURCE OF TRUTH) & TENANT SUBCOLLECTIONS =====
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(orgId) && isVerifiedUser() &&
+        isValidOrganization(incoming()) &&
+        incoming().id == orgId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId) && isVerifiedUser() &&
+        isValidOrganization(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'code', 'businessType', 'region', 'timezone',
+              'currency', 'currencySymbol', 'phone', 'email', 'address',
+              'taxPin', 'vatRate', 'receiptHeader', 'receiptFooter', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(orgId) && isVerifiedUser() &&
+        (isAdmin() || (existing().ownerUid == request.auth.uid && orgId != 'default'));
+
+      // 1. Products Catalog
+      match /products/{productId} {
+        allow get: if isValidId(orgId) && isValidId(productId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(productId) && isVerifiedUser() &&
+          isValidProduct(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == productId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(productId) && isVerifiedUser() &&
+          isValidProduct(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name', 'barcode', 'buyingPrice', 'price', 'qty', 'category', 'taxRate', 'updatedAt'
+                ]) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['qty', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(productId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+      }
+
+      // 2. Sales & Receipts Ledger
+      match /sales/{saleId} {
+        allow get: if isValidId(orgId) && isValidId(saleId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(saleId) && isVerifiedUser() &&
+          isValidSale(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == saleId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().status == 'completed' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(saleId) && isVerifiedUser() &&
+          isValidSale(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              existing().status != 'voided' &&
+              incoming().status == 'voided' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(saleId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+      }
+
+      // 3. Held / Parked Sales Carts
+      match /heldSales/{holdId} {
+        allow get: if isValidId(orgId) && isValidId(holdId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(holdId) && isVerifiedUser() &&
+          isValidHeldSale(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == holdId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().status == 'held' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(holdId) && isVerifiedUser() &&
+          isValidHeldSale(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              existing().status == 'held' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(holdId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+      }
+
+      // 4. Voided Sales Audit Trail (Immutable)
+      match /voidedSales/{voidId} {
+        allow get: if isValidId(orgId) && isValidId(voidId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(voidId) && isVerifiedUser() &&
+          isValidVoidedSale(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == voidId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if false;
+        allow delete: if isValidId(orgId) && isValidId(voidId) && isAdmin();
+      }
+
+      // 5. Customer Invoices & Supplier Purchases
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(orgId) && isValidId(invoiceId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(invoiceId) && isVerifiedUser() &&
+          isValidInvoice(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == invoiceId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(invoiceId) && isVerifiedUser() &&
+          isValidInvoice(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              !(existing().status in ['PAID', 'CANCELLED']) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(invoiceId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+      }
+
+      // 6. Staff Operator Roster + Isolated PII/Credentials
+      match /staff/{staffId} {
+        allow get: if isValidId(orgId) && isValidId(staffId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(staffId) && isVerifiedUser() &&
+          isValidStaffMember(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == staffId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(staffId) && isVerifiedUser() &&
+          isValidStaffMember(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'role', 'tillId', 'status', 'permissions', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(staffId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+
+        match /private/{docId} {
+          allow get: if isValidId(orgId) && isValidId(staffId) && isValidId(docId) && isVerifiedUser() &&
+            (isOrgOwner(orgId) || isAdmin());
+          allow list: if isVerifiedUser() &&
+            (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+          allow create: if isValidId(orgId) && isValidId(staffId) && isValidId(docId) && isVerifiedUser() &&
+            isValidStaffCredentials(incoming()) &&
+            orgExists(orgId) &&
+            incoming().staffId == staffId &&
+            incoming().orgId == orgId &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().updatedAt == request.time &&
+            (isOrgOwner(orgId) || isAdmin());
+          allow update: if isValidId(orgId) && isValidId(staffId) && isValidId(docId) && isVerifiedUser() &&
+            isValidStaffCredentials(incoming()) &&
+            incoming().staffId == existing().staffId &&
+            incoming().orgId == existing().orgId &&
+            incoming().ownerUid == existing().ownerUid &&
+            incoming().updatedAt == request.time &&
+            (
+              isAdmin() ||
+              (
+                isOrgOwner(orgId) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'email', 'pinHash', 'updatedAt'])
+              )
+            );
+          allow delete: if isValidId(orgId) && isValidId(staffId) && isValidId(docId) && isVerifiedUser() &&
+            (isOrgOwner(orgId) || isAdmin());
+        }
+      }
+
+      // 7. Terminal Settings & Receipt Layout
+      match /settings/{settingId} {
+        allow get: if isValidId(orgId) && isValidId(settingId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(settingId) && isVerifiedUser() &&
+          isValidPosSettings(incoming()) &&
+          orgExists(orgId) &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(settingId) && isVerifiedUser() &&
+          isValidPosSettings(incoming()) &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'theme', 'activePrinterDriverId', 'printerWidth', 'receiptSize', 'receiptFormat',
+                'autoPrint', 'printSound', 'spoolServer', 'silentPrintMode', 'storeName',
+                'storeAddress', 'poBox', 'mobile', 'vatPin', 'terminalName', 'returnPolicy',
+                'footer1', 'footer2', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(settingId) && isAdmin();
+      }
+
+      // 8. Printer Drivers
+      match /printerDrivers/{driverId} {
+        allow get: if isValidId(orgId) && isValidId(driverId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(driverId) && isVerifiedUser() &&
+          isValidPrinterDriver(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == driverId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if isValidId(orgId) && isValidId(driverId) && isVerifiedUser() &&
+          isValidPrinterDriver(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().orgId == existing().orgId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOrgOwner(orgId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'brand', 'emulation', 'width', 'columns', 'baudRate',
+                'initCommand', 'cutCommand', 'drawerKick', 'codepage', 'feedLines', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(driverId) && isVerifiedUser() &&
+          (isOrgOwner(orgId) || isAdmin());
+      }
+
+      // 9. Audit Logs (Immutable Append-Only)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(orgId) && isValidId(logId) && isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow list: if isVerifiedUser() &&
+          (existing().ownerUid == request.auth.uid || isAdmin()) && (isOrgOwner(orgId) || isAdmin());
+        allow create: if isValidId(orgId) && isValidId(logId) && isVerifiedUser() &&
+          isValidAuditLog(incoming()) &&
+          orgExists(orgId) &&
+          incoming().id == logId &&
+          incoming().orgId == orgId &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (isOrgOwner(orgId) || isAdmin());
+        allow update: if false;
+        allow delete: if isValidId(orgId) && isValidId(logId) && isAdmin();
+      }
+    }
+  }
+}

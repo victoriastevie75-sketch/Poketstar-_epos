@@ -151,7 +151,7 @@ async function main() {
   // Start HTTP server
   const server = http.createServer(app);
   server.listen(port, '0.0.0.0', () => {
-    const appUrl = `http://localhost:${port}`;
+    const appUrl = `http://localhost:${port}/?standalone=1`;
     const memMb = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
 
     console.log(`

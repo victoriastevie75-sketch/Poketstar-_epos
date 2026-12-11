@@ -71,7 +71,8 @@ const zipFiles = [
   { src: 'compile-cpp.bat', dest: 'compile-cpp.bat' },
   { src: 'CPP_NATIVE_ENGINE.md', dest: 'README-CPP.md' },
   { src: 'index.html', dest: 'index.html' },
-  { src: 'products.json', dest: 'products.json' }
+  { src: 'products.json', dest: 'products.json' },
+  { src: 'users.json', dest: 'users.json' }
 ];
 
 const zipOutPath = path.join(rootDir, 'PoketStar-POS-CPP-Engine.zip');
