@@ -127,15 +127,64 @@ function isValidPort(port) {
  */
 function resolveSafePath(baseDir, requestedFilename) {
   if (!requestedFilename || typeof requestedFilename !== 'string') return null;
-  // Extract strictly the base file name
+  if (requestedFilename.includes('\0') || requestedFilename.includes('..') || /[\/\\]/.test(requestedFilename)) {
+    return null;
+  }
   const safeFilename = path.basename(requestedFilename).replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-  const targetPath = path.resolve(baseDir, safeFilename);
+  if (!safeFilename || safeFilename === '.' || safeFilename === '..') return null;
   const resolvedBase = path.resolve(baseDir);
-  
-  if (targetPath.startsWith(resolvedBase)) {
+  const targetPath = path.resolve(resolvedBase, safeFilename);
+
+  if (targetPath === resolvedBase || targetPath.startsWith(resolvedBase + path.sep)) {
     return targetPath;
   }
   return null;
+}
+
+// Scrypt PIN / Password Hashing & Verification (zero plaintext exposure)
+function hashPinScrypt(secret) {
+  const raw = String(secret || '').trim();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(raw, salt, 32).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPinSecret(plainSecret, userRecord) {
+  if (!userRecord || plainSecret === undefined || plainSecret === null) return false;
+  const candidate = String(plainSecret).trim();
+  if (!candidate) return false;
+
+  if (typeof userRecord.pinHash === 'string' && userRecord.pinHash.startsWith('scrypt$')) {
+    const parts = userRecord.pinHash.split('$');
+    if (parts.length === 3) {
+      const [, salt, storedHex] = parts;
+      try {
+        const derivedBuf = crypto.scryptSync(candidate, salt, 32);
+        const storedBuf = Buffer.from(storedHex, 'hex');
+        if (derivedBuf.length === storedBuf.length && crypto.timingSafeEqual(derivedBuf, storedBuf)) {
+          return true;
+        }
+      } catch (e) {
+        return false;
+      }
+    }
+  }
+
+  const legacy = userRecord.pin !== undefined ? userRecord.pin : (userRecord.password !== undefined ? userRecord.password : '');
+  if (legacy !== undefined && legacy !== null && String(legacy).trim() !== '') {
+    const a = Buffer.from(candidate, 'utf8');
+    const b = Buffer.from(String(legacy).trim(), 'utf8');
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function sanitizeUserPublic(user) {
+  if (!user || typeof user !== 'object') return null;
+  const { pin, password, pinHash, passwordHash, ...safe } = user;
+  return safe;
 }
 
 // 3. Cryptographic Token Generator and Verifier
@@ -147,12 +196,12 @@ function generateSecureToken(payload) {
     exp: Math.floor(Date.now() / 1000) + (24 * 60 * 60), // 24 hours
     nonce: crypto.randomBytes(16).toString('hex')
   })).toString('base64url');
-  
+
   const signature = crypto
     .createHmac('sha256', JWT_SECRET)
     .update(`${header}.${body}`)
     .digest('base64url');
-    
+
   return `${header}.${body}.${signature}`;
 }
 
@@ -160,15 +209,19 @@ function verifySecureToken(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
-  
+
   const [header, body, signature] = parts;
   const expectedSignature = crypto
     .createHmac('sha256', JWT_SECRET)
     .update(`${header}.${body}`)
     .digest('base64url');
-    
-  if (signature !== expectedSignature) return null;
-  
+
+  const sigBuf = Buffer.from(signature, 'utf8');
+  const expBuf = Buffer.from(expectedSignature, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
   try {
     const decoded = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (decoded.exp && decoded.exp < Math.floor(Date.now() / 1000)) {
@@ -180,25 +233,24 @@ function verifySecureToken(token) {
   }
 }
 
-// 4. Authentication Middleware
+// 4. Authentication & Authorization Middleware
 function authenticateUser(req, res, next) {
   const authHeader = req.headers.authorization;
   let token = null;
-  
+
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
+    token = authHeader.substring(7).trim();
   } else if (req.cookies && req.cookies.pos_auth_token) {
     token = req.cookies.pos_auth_token;
   }
-  
+
   if (!token) {
-    // If no token, check for legacy token or pass as guest for public endpoints
     req.user = null;
     return next();
   }
-  
+
   const user = verifySecureToken(token);
-  req.user = user;
+  req.user = user || null;
   next();
 }
 
@@ -214,7 +266,14 @@ function requireAuth(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
+  if (!req.user) {
+    return res.status(401).json({
+      status: 'error',
+      code: 'UNAUTHORIZED',
+      error: 'Authentication required. Please sign in.'
+    });
+  }
+  if (String(req.user.role || '').toLowerCase() !== 'admin') {
     return res.status(403).json({
       status: 'error',
       code: 'FORBIDDEN',
@@ -222,6 +281,28 @@ function requireAdmin(req, res, next) {
     });
   }
   next();
+}
+
+function requireRole(...allowedRoles) {
+  const normalized = allowedRoles.flat().map(r => String(r).toLowerCase());
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        status: 'error',
+        code: 'UNAUTHORIZED',
+        error: 'Authentication required. Please sign in.'
+      });
+    }
+    const role = String(req.user.role || '').toLowerCase();
+    if (!normalized.includes(role)) {
+      return res.status(403).json({
+        status: 'error',
+        code: 'FORBIDDEN',
+        error: 'Insufficient permissions for this operation.'
+      });
+    }
+    next();
+  };
 }
 
 // 5. Security Headers Setup (Zero-Dependency Helmet Equivalent)
@@ -249,10 +330,14 @@ module.exports = {
   isValidIpv4,
   isValidPort,
   resolveSafePath,
+  hashPinScrypt,
+  verifyPinSecret,
+  sanitizeUserPublic,
   generateSecureToken,
   verifySecureToken,
   authenticateUser,
   requireAuth,
   requireAdmin,
+  requireRole,
   securityHeadersMiddleware
 };

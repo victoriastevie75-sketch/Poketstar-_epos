@@ -18,6 +18,41 @@ const DATA_DIR = path.join(process.cwd(), 'data');
 const ORGS_DIR = path.join(DATA_DIR, 'orgs');
 const ORGS_REGISTRY_PATH = path.join(DATA_DIR, 'organizations.json');
 
+// High-speed in-memory tenant cache & serialized async disk writer (eliminates blocking readFileSync/writeFileSync)
+const tenantCache = {
+  orgs: null,
+  products: new Map(),
+  sales: new Map(),
+  users: new Map(),
+  settings: new Map()
+};
+const writeQueues = new Map();
+const debounceTimers = new Map();
+
+function queueAsyncJsonWrite(filePath, data, pretty = false) {
+  const serialized = pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
+  if (debounceTimers.has(filePath)) {
+    clearTimeout(debounceTimers.get(filePath));
+  }
+  const timer = setTimeout(() => {
+    debounceTimers.delete(filePath);
+    const prev = writeQueues.get(filePath) || Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(async () => {
+        const dir = path.dirname(filePath);
+        await fs.promises.mkdir(dir, { recursive: true });
+        await fs.promises.writeFile(filePath, serialized, 'utf8');
+      })
+      .catch((err) => {
+        console.warn(`[Tenant] Async write notice (${path.basename(filePath)}):`, err.message);
+      });
+    writeQueues.set(filePath, next);
+  }, 60);
+  if (typeof timer.unref === 'function') timer.unref();
+  debounceTimers.set(filePath, timer);
+}
+
 // Ensure base storage directories exist
 function ensureBaseDirs() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -52,11 +87,15 @@ function sanitizeOrgId(orgId) {
 
 // Default initial organizations setup with automatic migration from legacy root files
 function initializeRegistry() {
+  if (Array.isArray(tenantCache.orgs) && tenantCache.orgs.length > 0) {
+    return tenantCache.orgs;
+  }
   ensureBaseDirs();
   if (fs.existsSync(ORGS_REGISTRY_PATH)) {
     try {
       const data = JSON.parse(fs.readFileSync(ORGS_REGISTRY_PATH, 'utf8'));
       if (Array.isArray(data) && data.length > 0) {
+        tenantCache.orgs = data;
         return data;
       }
     } catch (e) {
@@ -120,6 +159,7 @@ function initializeRegistry() {
     fs.writeFileSync(orgSales, '[]', 'utf8');
   }
 
+  tenantCache.orgs = initialList;
   return initialList;
 }
 
@@ -127,38 +167,15 @@ function initializeRegistry() {
 function getOrganizations() {
   const orgs = initializeRegistry();
   return orgs.map(org => {
-    const orgDir = ensureOrgDir(org.id);
-    let productCount = 0;
-    let salesCount = 0;
-    let revenue = 0;
-    let userCount = 0;
-
-    try {
-      const pPath = path.join(orgDir, 'products.json');
-      if (fs.existsSync(pPath)) {
-        const pData = JSON.parse(fs.readFileSync(pPath, 'utf8'));
-        if (Array.isArray(pData)) productCount = pData.length;
-      }
-    } catch (e) {}
-
-    try {
-      const sPath = path.join(orgDir, 'sales.json');
-      if (fs.existsSync(sPath)) {
-        const sData = JSON.parse(fs.readFileSync(sPath, 'utf8'));
-        if (Array.isArray(sData)) {
-          salesCount = sData.length;
-          revenue = sData.reduce((acc, s) => acc + (Number(s.total) || Number(s.amount) || 0), 0);
-        }
-      }
-    } catch (e) {}
-
-    try {
-      const uPath = path.join(orgDir, 'users.json');
-      if (fs.existsSync(uPath)) {
-        const uData = JSON.parse(fs.readFileSync(uPath, 'utf8'));
-        if (Array.isArray(uData)) userCount = uData.length;
-      }
-    } catch (e) {}
+    const pData = getOrgProducts(org.id);
+    const sData = getOrgSales(org.id);
+    const uData = getOrgUsers(org.id);
+    const productCount = Array.isArray(pData) ? pData.length : 0;
+    const salesCount = Array.isArray(sData) ? sData.length : 0;
+    const revenue = Array.isArray(sData)
+      ? sData.reduce((acc, s) => acc + (Number(s.total) || Number(s.amount) || 0), 0)
+      : 0;
+    const userCount = Array.isArray(uData) ? uData.length : 1;
 
     return {
       ...org,
@@ -219,7 +236,8 @@ function createOrganization(payload) {
   };
 
   orgs.push(newOrg);
-  fs.writeFileSync(ORGS_REGISTRY_PATH, JSON.stringify(orgs, null, 2), 'utf8');
+  tenantCache.orgs = orgs;
+  queueAsyncJsonWrite(ORGS_REGISTRY_PATH, orgs, true);
 
   // Initialize isolated data directory
   const newOrgDir = ensureOrgDir(uniqueId);
@@ -299,7 +317,8 @@ function updateOrganization(orgId, updatePayload) {
   };
 
   orgs[idx] = updated;
-  fs.writeFileSync(ORGS_REGISTRY_PATH, JSON.stringify(orgs, null, 2), 'utf8');
+  tenantCache.orgs = orgs;
+  queueAsyncJsonWrite(ORGS_REGISTRY_PATH, orgs, true);
   return updated;
 }
 
@@ -316,7 +335,12 @@ function deleteOrganization(orgId) {
     throw new Error(`Organization '${safeId}' not found`);
   }
 
-  fs.writeFileSync(ORGS_REGISTRY_PATH, JSON.stringify(filtered, null, 2), 'utf8');
+  tenantCache.orgs = filtered;
+  tenantCache.products.delete(safeId);
+  tenantCache.sales.delete(safeId);
+  tenantCache.users.delete(safeId);
+  tenantCache.settings.delete(safeId);
+  queueAsyncJsonWrite(ORGS_REGISTRY_PATH, filtered, true);
 
   // Archive organization folder instead of unrecoverable delete
   const orgDir = path.join(ORGS_DIR, safeId);
@@ -334,9 +358,13 @@ function deleteOrganization(orgId) {
   return { success: true, message: `Organization '${safeId}' archived successfully.` };
 }
 
-// Scoped Products Access
+// Scoped Products Access (RAM-cached + non-blocking async disk persistence)
 function getOrgProducts(orgId) {
   const safeId = sanitizeOrgId(orgId);
+  if (tenantCache.products.has(safeId)) {
+    return tenantCache.products.get(safeId);
+  }
+
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'products.json');
 
@@ -344,7 +372,10 @@ function getOrgProducts(orgId) {
     try {
       const data = fs.readFileSync(filePath, 'utf8');
       const list = JSON.parse(data);
-      if (Array.isArray(list)) return list;
+      if (Array.isArray(list)) {
+        tenantCache.products.set(safeId, list);
+        return list;
+      }
     } catch (e) {
       console.error(`[Tenant] Error reading products for org ${safeId}:`, e.message);
     }
@@ -356,11 +387,15 @@ function getOrgProducts(orgId) {
     if (fs.existsSync(rootPath)) {
       try {
         const rootData = JSON.parse(fs.readFileSync(rootPath, 'utf8'));
-        if (Array.isArray(rootData)) return rootData;
+        if (Array.isArray(rootData)) {
+          tenantCache.products.set(safeId, rootData);
+          return rootData;
+        }
       } catch (e) {}
     }
   }
 
+  tenantCache.products.set(safeId, []);
   return [];
 }
 
@@ -368,22 +403,21 @@ function saveOrgProducts(orgId, products) {
   const safeId = sanitizeOrgId(orgId);
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'products.json');
+  const safeList = Array.isArray(products) ? products : [];
 
   try {
-    fs.writeFileSync(filePath, JSON.stringify(products, null, 2), 'utf8');
+    tenantCache.products.set(safeId, safeList);
+    queueAsyncJsonWrite(filePath, safeList, false);
 
-    // If default org, keep root products.json & web/products.json synchronized
+    // If default org, keep root products.json & web/products.json synchronized asynchronously
+    // Note: Heavy .exe binary rebuilding is decoupled and only runs on explicit export/sync requests.
     if (safeId === 'default') {
       const rootPath = path.join(process.cwd(), 'products.json');
-      fs.writeFileSync(rootPath, JSON.stringify(products, null, 2), 'utf8');
+      queueAsyncJsonWrite(rootPath, safeList, false);
       const webPath = path.join(process.cwd(), 'web', 'products.json');
       if (fs.existsSync(path.dirname(webPath))) {
-        fs.writeFileSync(webPath, JSON.stringify(products, null, 2), 'utf8');
+        queueAsyncJsonWrite(webPath, safeList, false);
       }
-      try {
-        const { syncSystemToExeFiles } = require('../../scripts/sync-exe');
-        syncSystemToExeFiles({ products }, { updateZip: false, silent: true });
-      } catch (e) {}
     }
     return true;
   } catch (err) {
@@ -395,6 +429,10 @@ function saveOrgProducts(orgId, products) {
 // Scoped Sales Access
 function getOrgSales(orgId) {
   const safeId = sanitizeOrgId(orgId);
+  if (tenantCache.sales.has(safeId)) {
+    return tenantCache.sales.get(safeId);
+  }
+
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'sales.json');
 
@@ -402,7 +440,10 @@ function getOrgSales(orgId) {
     try {
       const data = fs.readFileSync(filePath, 'utf8');
       const list = JSON.parse(data);
-      if (Array.isArray(list)) return list;
+      if (Array.isArray(list)) {
+        tenantCache.sales.set(safeId, list);
+        return list;
+      }
     } catch (e) {
       console.error(`[Tenant] Error reading sales for org ${safeId}:`, e.message);
     }
@@ -413,11 +454,15 @@ function getOrgSales(orgId) {
     if (fs.existsSync(rootPath)) {
       try {
         const rootData = JSON.parse(fs.readFileSync(rootPath, 'utf8'));
-        if (Array.isArray(rootData)) return rootData;
+        if (Array.isArray(rootData)) {
+          tenantCache.sales.set(safeId, rootData);
+          return rootData;
+        }
       } catch (e) {}
     }
   }
 
+  tenantCache.sales.set(safeId, []);
   return [];
 }
 
@@ -425,12 +470,14 @@ function saveOrgSales(orgId, sales) {
   const safeId = sanitizeOrgId(orgId);
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'sales.json');
+  const safeList = Array.isArray(sales) ? sales : [];
 
   try {
-    fs.writeFileSync(filePath, JSON.stringify(sales, null, 2), 'utf8');
+    tenantCache.sales.set(safeId, safeList);
+    queueAsyncJsonWrite(filePath, safeList, false);
     if (safeId === 'default') {
       const rootPath = path.join(process.cwd(), 'sales.json');
-      fs.writeFileSync(rootPath, JSON.stringify(sales, null, 2), 'utf8');
+      queueAsyncJsonWrite(rootPath, safeList, false);
     }
     return true;
   } catch (err) {
@@ -442,6 +489,10 @@ function saveOrgSales(orgId, sales) {
 // Scoped Users Access
 function getOrgUsers(orgId) {
   const safeId = sanitizeOrgId(orgId);
+  if (tenantCache.users.has(safeId)) {
+    return tenantCache.users.get(safeId);
+  }
+
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'users.json');
 
@@ -449,7 +500,10 @@ function getOrgUsers(orgId) {
     try {
       const data = fs.readFileSync(filePath, 'utf8');
       const list = JSON.parse(data);
-      if (Array.isArray(list) && list.length > 0) return list;
+      if (Array.isArray(list) && list.length > 0) {
+        tenantCache.users.set(safeId, list);
+        return list;
+      }
     } catch (e) {
       console.error(`[Tenant] Error reading users for org ${safeId}:`, e.message);
     }
@@ -457,13 +511,14 @@ function getOrgUsers(orgId) {
 
   // Default initial admin for org
   const org = getOrganization(safeId);
-  return [
+  const { hashPinScrypt } = require('../middleware/security');
+  const fallbackUsers = [
     {
       id: `USR-${safeId}-01`,
       username: 'admin',
       name: `${org.name} Administrator`,
       role: 'admin',
-      pin: '1234',
+      pinHash: hashPinScrypt('1234'),
       tillId: 'Till-01',
       status: 'active',
       phone: org.phone || '',
@@ -472,18 +527,22 @@ function getOrgUsers(orgId) {
       createdAt: new Date().toISOString()
     }
   ];
+  tenantCache.users.set(safeId, fallbackUsers);
+  return fallbackUsers;
 }
 
 function saveOrgUsers(orgId, users) {
   const safeId = sanitizeOrgId(orgId);
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'users.json');
+  const safeList = Array.isArray(users) ? users : [];
 
   try {
-    fs.writeFileSync(filePath, JSON.stringify(users, null, 2), 'utf8');
+    tenantCache.users.set(safeId, safeList);
+    queueAsyncJsonWrite(filePath, safeList, true);
     if (safeId === 'default') {
       const rootPath = path.join(process.cwd(), 'users.json');
-      fs.writeFileSync(rootPath, JSON.stringify(users, null, 2), 'utf8');
+      queueAsyncJsonWrite(rootPath, safeList, true);
     }
     return true;
   } catch (err) {
@@ -495,6 +554,10 @@ function saveOrgUsers(orgId, users) {
 // Scoped Settings Access
 function getOrgSettings(orgId) {
   const safeId = sanitizeOrgId(orgId);
+  if (tenantCache.settings.has(safeId)) {
+    return tenantCache.settings.get(safeId);
+  }
+
   const orgDir = ensureOrgDir(safeId);
   const filePath = path.join(orgDir, 'settings.json');
   const org = getOrganization(safeId);
@@ -513,10 +576,13 @@ function getOrgSettings(orgId) {
   if (fs.existsSync(filePath)) {
     try {
       const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      return { ...defaults, ...data };
+      const merged = { ...defaults, ...data };
+      tenantCache.settings.set(safeId, merged);
+      return merged;
     } catch (e) {}
   }
 
+  tenantCache.settings.set(safeId, defaults);
   return defaults;
 }
 
@@ -526,7 +592,10 @@ function saveOrgSettings(orgId, settings) {
   const filePath = path.join(orgDir, 'settings.json');
 
   try {
-    fs.writeFileSync(filePath, JSON.stringify(settings, null, 2), 'utf8');
+    const current = getOrgSettings(safeId);
+    const merged = { ...current, ...(settings && typeof settings === 'object' ? settings : {}) };
+    tenantCache.settings.set(safeId, merged);
+    queueAsyncJsonWrite(filePath, merged, true);
     return true;
   } catch (err) {
     console.error(`[Tenant] Error saving settings for org ${safeId}:`, err.message);
@@ -534,13 +603,14 @@ function saveOrgSettings(orgId, settings) {
   }
 }
 
-// Export Full Organization Backup (.JSON)
+// Export Full Organization Backup (.JSON) — strips raw secrets for security
 function exportOrgBackup(orgId) {
   const safeId = sanitizeOrgId(orgId);
   const org = getOrganization(safeId);
   const products = getOrgProducts(safeId);
   const sales = getOrgSales(safeId);
-  const users = getOrgUsers(safeId);
+  const { sanitizeUserPublic } = require('../middleware/security');
+  const users = getOrgUsers(safeId).map(sanitizeUserPublic).filter(Boolean);
   const settings = getOrgSettings(safeId);
 
   return {

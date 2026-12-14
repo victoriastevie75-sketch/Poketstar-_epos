@@ -6,7 +6,9 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+const RUNTIME_FALLBACK_JWT = crypto.randomBytes(32).toString('hex');
+const RUNTIME_FALLBACK_SALT = crypto.randomBytes(16).toString('hex');
+const JWT_SECRET = process.env.JWT_SECRET || RUNTIME_FALLBACK_JWT;
 const JWT_EXPIRY = process.env.JWT_EXPIRY || '24h';
 
 // User roles and permissions
@@ -49,25 +51,28 @@ const PERMISSIONS = {
 
 class AuthService {
   /**
-   * Hash password using SHA-256 (use bcrypt in production)
+   * Hash password using SHA-256 + runtime/configured salt
    * @param {string} password - Plain text password
    * @returns {string} Hashed password
    */
   hashPassword(password) {
     return crypto
       .createHash('sha256')
-      .update(password + (process.env.PASSWORD_SALT || 'salt'))
+      .update(password + (process.env.PASSWORD_SALT || RUNTIME_FALLBACK_SALT))
       .digest('hex');
   }
 
   /**
-   * Compare password with hash
+   * Compare password with hash using timing-safe comparison
    * @param {string} password - Plain text password
    * @param {string} hash - Password hash
    * @returns {boolean} Match or not
    */
   verifyPassword(password, hash) {
-    return this.hashPassword(password) === hash;
+    const computed = this.hashPassword(password);
+    const a = Buffer.from(computed, 'utf8');
+    const b = Buffer.from(String(hash || ''), 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   /**

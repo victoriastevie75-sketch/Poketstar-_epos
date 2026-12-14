@@ -73,17 +73,29 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// CORS & Cookie Credentials Middleware (Allows cross-site printing cookies in iframes and standalone windows with secure preflight)
+// CORS & Cookie Credentials Middleware (Validates origin against same-host, localhost, and *.run.app; never wildcard with credentials)
+function isAllowedCorsOrigin(origin, req) {
+  if (!origin || typeof origin !== 'string') return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+    if (hostHeader && parsed.host.toLowerCase() === hostHeader) return true;
+    const h = parsed.hostname.toLowerCase();
+    if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') return true;
+    if (h.endsWith('.run.app')) return true;
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Credentials', 'true');
   const origin = req.headers.origin;
-  if (origin) {
-    // Validate that origin is a valid HTTP/HTTPS or localhost URI
-    if (/^https?:\/\/[a-zA-Z0-9\-\.:_]+$/.test(origin)) {
-      res.header('Access-Control-Allow-Origin', origin);
-    }
-  } else {
-    res.header('Access-Control-Allow-Origin', '*');
+  if (origin && isAllowedCorsOrigin(origin, req)) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
+    res.header('Vary', 'Origin');
   }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, Cookie, X-Organization-Id, X-Tenant-Id');
@@ -94,9 +106,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// Apply API Rate Limiting to prevent denial-of-service and brute force
+// Apply API Rate Limiting & Signed JWT Authentication
 if (securityModule && securityModule.apiLimiter) {
   app.use('/api', securityModule.apiLimiter);
+}
+if (securityModule && securityModule.authenticateUser) {
+  app.use('/api', securityModule.authenticateUser);
 }
 
 // Multi-Tenant / Multi-Organization Scoping Middleware
@@ -172,8 +187,35 @@ app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Serve static assets with caching headers (excluding HTML and SW)
-app.use(express.static(path.join(__dirname), {
+// Serve strictly allowlisted safe public static files & asset folders (never expose users.json, .env, config/, data/, server/, scripts/)
+const SAFE_ROOT_FILES = new Set([
+  '/manifest.json',
+  '/products.json',
+  '/styles.css',
+  '/favicon.png',
+  '/favicon.ico',
+  '/app.ico',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/pwa-maskable-192x192.png',
+  '/pwa-maskable-512x512.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/firebase-applet-config.json'
+]);
+
+app.get(Array.from(SAFE_ROOT_FILES), (req, res) => {
+  const safeName = req.path.replace(/^\/+/, '');
+  const fullPath = path.join(__dirname, safeName);
+  if (fs.existsSync(fullPath)) {
+    res.setHeader('Cache-Control', safeName === 'firebase-applet-config.json' ? 'no-cache' : 'public, max-age=3600');
+    return res.sendFile(fullPath);
+  }
+  return res.status(404).end();
+});
+
+const assetCacheOpts = {
+  dotfiles: 'deny',
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
@@ -182,17 +224,13 @@ app.use(express.static(path.join(__dirname), {
       res.setHeader('Cache-Control', 'public, max-age=3600');
     }
   }
-}));
-app.use('/web', express.static(path.join(__dirname, 'web'), {
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-      res.setHeader('Pragma', 'no-cache');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=3600');
-    }
-  }
-}));
+};
+
+app.use('/src', express.static(path.join(__dirname, 'src'), assetCacheOpts));
+app.use('/public', express.static(path.join(__dirname, 'public'), assetCacheOpts));
+// Explicitly block sensitive JSON files inside /web before serving static /web assets
+app.use(['/web/users.json', '/web/sales.json'], (req, res) => res.status(403).json({ error: 'Forbidden' }));
+app.use('/web', express.static(path.join(__dirname, 'web'), assetCacheOpts));
 
 // Mount API routes with error handling
 try {
@@ -247,7 +285,10 @@ try {
 try {
   const printerRoutes = require('./server/routes/printer.routes');
   app.use('/api/printer', printerRoutes);
-  app.use('/receipts', express.static(path.join(__dirname, 'receipts')));
+  const authGate = (securityModule && securityModule.authenticateUser && securityModule.requireAuth)
+    ? [securityModule.authenticateUser, securityModule.requireAuth]
+    : [];
+  app.use('/receipts', ...authGate, express.static(path.join(__dirname, 'receipts'), { dotfiles: 'deny' }));
   app.get(['/print-slip', '/receipt-view'], (req, res) => {
     res.redirect('/api/printer/view' + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''));
   });
@@ -357,8 +398,12 @@ function ensureExeFilesUpToDate(includeZip = false) {
 recordTrackedMtimes();
 let lastSyncFinishedAt = 0;
 
-// Live API endpoint to save all system changes directly into the .exe binaries
-app.post('/api/system/sync-exe', (req, res) => {
+const requireAdminMiddleware = (securityModule && securityModule.requireAdmin)
+  ? securityModule.requireAdmin
+  : ((req, res) => res.status(403).json({ error: 'Admin permissions required' }));
+
+// Live API endpoint to save all system changes directly into the .exe binaries (Admin only)
+app.post('/api/system/sync-exe', requireAdminMiddleware, (req, res) => {
   const payload = req.body && typeof req.body === 'object' ? req.body : {};
   const includeZip = Boolean(payload.updateZip);
   const result = runExeSyncNow(payload, { updateZip: includeZip, silent: true });
@@ -369,7 +414,7 @@ app.post('/api/system/sync-exe', (req, res) => {
   res.status(500).json({ status: 'error', message: 'Could not synchronize changes to EXE files.' });
 });
 
-app.get('/api/system/sync-status', (req, res) => {
+app.get('/api/system/sync-status', requireAdminMiddleware, (req, res) => {
   res.json(lastExeSyncResult || { status: 'ok', updatedAt: new Date().toISOString() });
 });
 

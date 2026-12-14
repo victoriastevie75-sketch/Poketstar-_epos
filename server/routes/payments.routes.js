@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAuth, sanitizeString } = require('../middleware/security');
 
 /**
  * Payment Routes
@@ -29,35 +30,39 @@ router.get('/methods', (req, res) => {
   });
 });
 
-router.post('/process', (req, res) => {
-  const { method, amount, reference } = req.body;
-  
-  if (!method || !amount) {
+router.post('/process', requireAuth, (req, res) => {
+  const { method, amount, reference } = req.body || {};
+  const cleanMethod = typeof method === 'string' ? sanitizeString(method, 32) : '';
+  const numAmount = Number(amount);
+
+  if (!cleanMethod || !Number.isFinite(numAmount) || numAmount <= 0) {
     return res.status(400).json({
       status: 'error',
-      message: 'Method and amount are required'
+      message: 'Valid payment method and positive amount are required'
     });
   }
 
   const transactionId = `TXN-${Date.now()}`;
-  
+
   res.json({
     status: 'success',
     transaction: {
       id: transactionId,
-      method: method.toUpperCase(),
-      amount,
-      reference: reference || transactionId,
+      method: cleanMethod.toUpperCase(),
+      amount: Math.round(numAmount * 100) / 100,
+      reference: reference ? sanitizeString(String(reference), 64) : transactionId,
       timestamp: new Date().toISOString(),
       status: 'COMPLETED'
     }
   });
 });
 
-router.post('/validate', (req, res) => {
-  const { method, amount } = req.body;
-  
-  if (!method || amount <= 0) {
+router.post('/validate', requireAuth, (req, res) => {
+  const { method, amount } = req.body || {};
+  const cleanMethod = typeof method === 'string' ? sanitizeString(method, 32) : '';
+  const numAmount = Number(amount);
+
+  if (!cleanMethod || !Number.isFinite(numAmount) || numAmount <= 0) {
     return res.status(400).json({
       status: 'invalid',
       message: 'Invalid payment details'
@@ -66,14 +71,14 @@ router.post('/validate', (req, res) => {
 
   res.json({
     status: 'valid',
-    method,
-    amount,
+    method: cleanMethod,
+    amount: Math.round(numAmount * 100) / 100,
     fee: 0,
-    total: amount
+    total: Math.round(numAmount * 100) / 100
   });
 });
 
-router.get('/history', (req, res) => {
+router.get('/history', requireAuth, (req, res) => {
   res.json({
     status: 'success',
     transactions: [],

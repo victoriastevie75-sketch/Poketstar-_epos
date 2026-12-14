@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
-const { authLimiter, sanitizeString, generateSecureToken, verifySecureToken } = require('../middleware/security');
+const { authLimiter, sanitizeString, generateSecureToken, verifySecureToken, verifyPinSecret, hashPinScrypt } = require('../middleware/security');
 const { getOrgUsers, saveOrgUsers } = require('../services/tenant.service');
 
 const usersFilePath = path.join(__dirname, '../../users.json');
@@ -102,16 +102,14 @@ router.post('/login', authLimiter, (req, res) => {
     return uUsername === identifier || uName === identifier || (uEmail && uEmail === identifier);
   });
 
-  const isSecretMatch = (u) => String(u.pin !== undefined ? u.pin : (u.password !== undefined ? u.password : '')).trim() === secret;
-
   let matchedInOrg = true;
   const orgCandidate = findByIdentifier(orgUsers);
-  let matchedUser = (orgCandidate && isSecretMatch(orgCandidate)) ? orgCandidate : null;
+  let matchedUser = (orgCandidate && verifyPinSecret(secret, orgCandidate)) ? orgCandidate : null;
 
   if (!matchedUser && !orgCandidate) {
     matchedInOrg = false;
     const rootCandidate = findByIdentifier(rootUsers);
-    if (rootCandidate && isSecretMatch(rootCandidate)) {
+    if (rootCandidate && verifyPinSecret(secret, rootCandidate)) {
       matchedUser = rootCandidate;
     }
   }
@@ -128,7 +126,11 @@ router.post('/login', authLimiter, (req, res) => {
     });
   }
 
-  // Update last login timestamp and till assignment if selected
+  // Migrate plaintext PIN to scrypt hash automatically and update last login timestamp
+  if (!matchedUser.pinHash && matchedUser.pin) {
+    matchedUser.pinHash = hashPinScrypt(secret);
+    delete matchedUser.pin;
+  }
   matchedUser.lastLogin = new Date().toISOString();
   if (requestedTill) {
     matchedUser.tillId = requestedTill;
@@ -138,7 +140,7 @@ router.post('/login', authLimiter, (req, res) => {
     if (matchedInOrg) {
       saveOrgUsers(orgId, orgUsers);
     } else {
-      fs.writeFileSync(usersFilePath, JSON.stringify(rootUsers, null, 2), 'utf8');
+      fs.promises.writeFile(usersFilePath, JSON.stringify(rootUsers, null, 2), 'utf8').catch(() => {});
     }
   } catch (e) {}
 

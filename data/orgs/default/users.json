@@ -4,7 +4,6 @@
     "username": "admin",
     "name": "Stevie Administrator",
     "role": "admin",
-    "pin": "1234",
     "tillId": "Till-01",
     "status": "active",
     "phone": "+254700000001",
@@ -18,7 +17,8 @@
       "users"
     ],
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "lastLogin": "2026-12-11T11:53:20.546Z"
+    "lastLogin": "2026-12-14T14:05:33.458Z",
+    "pinHash": "scrypt$7616c49c363387ba2d501d4ae6721957$cd4742ffcda2dc1d5fa60f5f6ee58395a1043affc521b8b7e6941d0a64aab43e"
   },
   {
     "id": "USR-133",

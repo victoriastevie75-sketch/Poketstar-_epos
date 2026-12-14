@@ -8,19 +8,16 @@ const {
   deleteOrganization,
   exportOrgBackup,
   importOrgBackup,
-  getOrgProducts,
-  getOrgSales,
-  getOrgUsers,
   getOrgSettings,
   saveOrgSettings
 } = require('../services/tenant.service');
-const { sanitizeString } = require('../middleware/security');
+const { sanitizeString, requireAuth, requireAdmin } = require('../middleware/security');
 
 /**
  * Organizations & Multi-Tenant Management API
  */
 
-// GET all organizations with statistics
+// GET all organizations (public branch selector list - non-sensitive metadata only)
 router.get('/', (req, res) => {
   try {
     const orgs = getOrganizations();
@@ -50,8 +47,8 @@ router.get('/current', (req, res) => {
   }
 });
 
-// GET specific organization by ID
-router.get('/:id', (req, res) => {
+// GET specific organization by ID (authenticated)
+router.get('/:id', requireAuth, (req, res) => {
   try {
     const org = getOrganization(req.params.id);
     res.json({
@@ -63,8 +60,8 @@ router.get('/:id', (req, res) => {
   }
 });
 
-// POST create a new organization
-router.post('/', (req, res) => {
+// POST create a new organization (Admin only)
+router.post('/', requireAuth, requireAdmin, (req, res) => {
   try {
     const {
       name,
@@ -117,8 +114,8 @@ router.post('/', (req, res) => {
   }
 });
 
-// PUT update organization profile & details
-router.put('/:id', (req, res) => {
+// PUT update organization profile & details (Admin only)
+router.put('/:id', requireAuth, requireAdmin, (req, res) => {
   try {
     const updated = updateOrganization(req.params.id, req.body);
     res.json({
@@ -131,8 +128,8 @@ router.put('/:id', (req, res) => {
   }
 });
 
-// DELETE organization
-router.delete('/:id', (req, res) => {
+// DELETE organization (Admin only)
+router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
   try {
     const result = deleteOrganization(req.params.id);
     res.json({
@@ -144,8 +141,8 @@ router.delete('/:id', (req, res) => {
   }
 });
 
-// POST switch organization cookie
-router.post('/:id/switch', (req, res) => {
+// POST switch organization cookie (Authenticated)
+router.post('/:id/switch', requireAuth, (req, res) => {
   try {
     const org = getOrganization(req.params.id);
     res.cookie('pos_org_id', org.id, {
@@ -165,8 +162,8 @@ router.post('/:id/switch', (req, res) => {
   }
 });
 
-// GET export full organization backup
-router.get('/:id/export', (req, res) => {
+// GET export full organization backup (Admin only)
+router.get(['/:id/export', '/:id/backup'], requireAuth, requireAdmin, (req, res) => {
   try {
     const backup = exportOrgBackup(req.params.id);
     const filename = `poketstar_org_${backup.organization.id}_backup_${Date.now()}.json`;
@@ -179,8 +176,22 @@ router.get('/:id/export', (req, res) => {
   }
 });
 
-// POST import organization backup
-router.post('/:id/import', (req, res) => {
+// POST import organization backup (Admin only)
+router.post('/import-backup', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const targetOrgId = (req.body && req.body.organization && req.body.organization.id) || req.orgId || 'default';
+    const result = importOrgBackup(targetOrgId, req.body);
+    res.json({
+      status: 'success',
+      message: result.message,
+      organization: getOrganization(targetOrgId)
+    });
+  } catch (err) {
+    res.status(400).json({ status: 'error', message: err.message });
+  }
+});
+
+router.post('/:id/import', requireAuth, requireAdmin, (req, res) => {
   try {
     const result = importOrgBackup(req.params.id, req.body);
     res.json({
@@ -193,7 +204,7 @@ router.post('/:id/import', (req, res) => {
 });
 
 // GET / PUT organization settings
-router.get('/:id/settings', (req, res) => {
+router.get('/:id/settings', requireAuth, (req, res) => {
   try {
     const settings = getOrgSettings(req.params.id);
     res.json({
@@ -205,7 +216,7 @@ router.get('/:id/settings', (req, res) => {
   }
 });
 
-router.put('/:id/settings', (req, res) => {
+router.put('/:id/settings', requireAuth, requireAdmin, (req, res) => {
   try {
     saveOrgSettings(req.params.id, req.body);
     res.json({

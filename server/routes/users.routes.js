@@ -1,6 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { authLimiter, sanitizeString } = require('../middleware/security');
+const {
+  authLimiter,
+  sanitizeString,
+  requireAuth,
+  requireAdmin,
+  hashPinScrypt,
+  verifyPinSecret,
+  sanitizeUserPublic
+} = require('../middleware/security');
 const { getOrgUsers, saveOrgUsers } = require('../services/tenant.service');
 
 /**
@@ -8,10 +16,10 @@ const { getOrgUsers, saveOrgUsers } = require('../services/tenant.service');
  * Handles isolated staff, cashiers, roles, and PIN management per organization
  */
 
-// GET all users for current organization
-router.get('/', (req, res) => {
+// GET all users for current organization (Admin only; strips PINs/hashes)
+router.get('/', requireAuth, requireAdmin, (req, res) => {
   const orgId = req.orgId || 'default';
-  const users = getOrgUsers(orgId);
+  const users = getOrgUsers(orgId).map(sanitizeUserPublic);
   res.json({
     status: 'success',
     organizationId: orgId,
@@ -20,10 +28,10 @@ router.get('/', (req, res) => {
   });
 });
 
-// POST new user registration
-router.post('/', (req, res) => {
+// POST new user registration (Admin only; hashes PIN with scrypt)
+router.post('/', requireAuth, requireAdmin, (req, res) => {
   const orgId = req.orgId || 'default';
-  const { username, name, role, pin, tillId, status, phone, email, permissions } = req.body;
+  const { username, name, role, pin, tillId, status, phone, email, permissions } = req.body || {};
   const cleanUsername = sanitizeString(username || '', 50).toLowerCase();
   const cleanName = sanitizeString(name || '', 100);
 
@@ -38,13 +46,13 @@ router.post('/', (req, res) => {
   }
 
   const cleanRole = ['admin', 'manager', 'cashier', 'accountant', 'inventory'].includes(role) ? role : 'cashier';
-  const cleanPin = pin ? sanitizeString(String(pin), 30) : '1234';
+  const rawPin = pin ? sanitizeString(String(pin), 30) : '1234';
   const cleanTillId = sanitizeString(tillId || 'Till-01', 30);
   const cleanStatus = status === 'suspended' ? 'suspended' : 'active';
   const cleanPhone = sanitizeString(phone || '', 30);
   const cleanEmail = sanitizeString(email || '', 100);
 
-  const cleanPermissions = Array.isArray(permissions) 
+  const cleanPermissions = Array.isArray(permissions)
     ? permissions.map(p => sanitizeString(String(p), 30)).filter(Boolean)
     : ['sales'];
 
@@ -58,7 +66,7 @@ router.post('/', (req, res) => {
     username: cleanUsername,
     name: cleanName,
     role: cleanRole,
-    pin: cleanPin,
+    pinHash: hashPinScrypt(rawPin),
     tillId: cleanTillId,
     status: cleanStatus,
     phone: cleanPhone,
@@ -73,15 +81,15 @@ router.post('/', (req, res) => {
       status: 'success',
       organizationId: orgId,
       message: `User ${cleanName} (${cleanRole}) created successfully.`,
-      user: newUser
+      user: sanitizeUserPublic(newUser)
     });
   } else {
     res.status(500).json({ error: 'Failed to save new user to database.' });
   }
 });
 
-// PUT update user
-router.put('/:id', (req, res) => {
+// PUT update user (Admin only)
+router.put('/:id', requireAuth, requireAdmin, (req, res) => {
   const orgId = req.orgId || 'default';
   const users = getOrgUsers(orgId);
   const userIdx = users.findIndex(u => u.id === req.params.id || u.username.toLowerCase() === req.params.id.toLowerCase());
@@ -91,11 +99,14 @@ router.put('/:id', (req, res) => {
   }
 
   const target = users[userIdx];
-  const { name, role, pin, tillId, status, phone, email, permissions } = req.body;
+  const { name, role, pin, tillId, status, phone, email, permissions } = req.body || {};
 
   if (name) target.name = sanitizeString(name, 100);
   if (role && ['admin', 'manager', 'cashier', 'accountant', 'inventory'].includes(role)) target.role = role;
-  if (pin) target.pin = sanitizeString(String(pin), 30);
+  if (pin) {
+    target.pinHash = hashPinScrypt(sanitizeString(String(pin), 30));
+    delete target.pin;
+  }
   if (tillId) target.tillId = sanitizeString(tillId, 30);
   if (status && ['active', 'suspended'].includes(status)) target.status = status;
   if (phone !== undefined) target.phone = sanitizeString(phone, 30);
@@ -109,15 +120,15 @@ router.put('/:id', (req, res) => {
       status: 'success',
       organizationId: orgId,
       message: `User ${target.name} updated successfully.`,
-      user: target
+      user: sanitizeUserPublic(target)
     });
   } else {
     res.status(500).json({ error: 'Failed to update user in database.' });
   }
 });
 
-// DELETE user
-router.delete('/:id', (req, res) => {
+// DELETE user (Admin only)
+router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
   const orgId = req.orgId || 'default';
   const users = getOrgUsers(orgId);
   const userIdx = users.findIndex(u => u.id === req.params.id || u.username.toLowerCase() === req.params.id.toLowerCase());
@@ -143,8 +154,8 @@ router.delete('/:id', (req, res) => {
   }
 });
 
-// POST verify operator PIN for till switch
-router.post('/auth/pin', authLimiter, (req, res) => {
+// POST verify operator PIN for till switch (requires signed-in session)
+router.post('/auth/pin', requireAuth, authLimiter, (req, res) => {
   const orgId = req.orgId || 'default';
   const { userId, username, pin } = req.body || {};
   const cleanId = sanitizeString(String(userId || ''), 60);
@@ -159,8 +170,7 @@ router.post('/auth/pin', authLimiter, (req, res) => {
   const matched = users.find(u => {
     const idOk = cleanId && (u.id === cleanId || String(u.username || '').toLowerCase() === cleanId.toLowerCase());
     const unameOk = cleanUsername && String(u.username || '').toLowerCase() === cleanUsername;
-    const pinOk = String(u.pin !== undefined ? u.pin : (u.password !== undefined ? u.password : '')).trim() === cleanPin;
-    return (idOk || unameOk) && pinOk;
+    return (idOk || unameOk) && verifyPinSecret(cleanPin, u);
   });
 
   if (!matched) {
@@ -170,6 +180,10 @@ router.post('/auth/pin', authLimiter, (req, res) => {
     return res.status(403).json({ authenticated: false, error: 'Account is suspended.' });
   }
 
+  if (!matched.pinHash && matched.pin) {
+    matched.pinHash = hashPinScrypt(cleanPin);
+    delete matched.pin;
+  }
   matched.lastLogin = new Date().toISOString();
   try {
     saveOrgUsers(orgId, users);

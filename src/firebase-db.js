@@ -51,6 +51,7 @@ let connectionStatus = 'initializing';
 let lastDbError = null;
 let initPromise = null;
 const ensuredOrgIds = new Set();
+const knownExistingPaths = new Set();
 
 async function ensureOrgIfNeeded(orgId) {
   const safeOrgId = sanitizeDocId(orgId || 'default', 'org');
@@ -262,6 +263,8 @@ export async function disconnectCloudDatabase() {
   if (!auth) return;
   await signOut(auth);
   currentFirebaseUser = null;
+  ensuredOrgIds.clear();
+  knownExistingPaths.clear();
   notifyUiUpdate();
 }
 
@@ -344,18 +347,24 @@ export async function ensureOrganizationDoc(orgObj) {
   };
 
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        id: orgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        ...updatable,
-        isDefault: Boolean(orgObj.isDefault || orgId === 'default'),
-        createdAt: serverTimestamp()
-      });
-    } else {
+    if (knownExistingPaths.has(docPath)) {
       await updateDoc(ref, updatable);
+    } else {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: orgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          ...updatable,
+          isDefault: Boolean(orgObj.isDefault || orgId === 'default'),
+          createdAt: serverTimestamp()
+        });
+      } else {
+        await updateDoc(ref, updatable);
+      }
+      knownExistingPaths.add(docPath);
     }
+    ensuredOrgIds.add(orgId);
     return orgId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
@@ -391,18 +400,23 @@ export async function syncProductToCloud(orgId, product) {
   const ref = doc(db, 'organizations', safeOrgId, 'products', prodId);
 
   try {
-    const snap = await getDoc(ref);
     const fields = buildProductUpdatable(product);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        id: prodId,
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        ...fields,
-        createdAt: serverTimestamp()
-      });
-    } else {
+    if (knownExistingPaths.has(docPath)) {
       await updateDoc(ref, fields);
+    } else {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: prodId,
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          ...fields,
+          createdAt: serverTimestamp()
+        });
+      } else {
+        await updateDoc(ref, fields);
+      }
+      knownExistingPaths.add(docPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
@@ -417,6 +431,7 @@ export async function deleteProductFromCloud(orgId, product) {
   const docPath = `organizations/${safeOrgId}/products/${prodId}`;
   try {
     await deleteDoc(doc(db, 'organizations', safeOrgId, 'products', prodId));
+    knownExistingPaths.delete(docPath);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }
@@ -445,6 +460,7 @@ export async function syncSaleToCloud(orgId, sale) {
     : [];
 
   try {
+    if (knownExistingPaths.has(docPath)) return;
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
@@ -469,6 +485,7 @@ export async function syncSaleToCloud(orgId, sale) {
         updatedAt: serverTimestamp()
       });
     }
+    knownExistingPaths.add(docPath);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, docPath);
   }
@@ -482,21 +499,24 @@ export async function syncVoidedSaleToCloud(orgId, voidRecord, saleIdToMarkVoid 
   const voidPath = `organizations/${safeOrgId}/voidedSales/${voidId}`;
 
   try {
-    const voidRef = doc(db, 'organizations', safeOrgId, 'voidedSales', voidId);
-    const snap = await getDoc(voidRef);
-    if (!snap.exists()) {
-      await setDoc(voidRef, {
-        id: voidId,
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        ref: clampStr(voidRecord.ref || voidId, 64, voidId),
-        cashier: clampStr(voidRecord.cashier || 'admin', 120, 'admin'),
-        reason: clampStr(voidRecord.reason || 'Customer return', 240, 'Customer return'),
-        amount: safeNum(voidRecord.amount, 0, 0),
-        items: Array.isArray(voidRecord.items) ? voidRecord.items.slice(0, 100) : [],
-        timestamp: clampStr(voidRecord.timestamp || new Date().toISOString(), 64),
-        createdAt: serverTimestamp()
-      });
+    if (!knownExistingPaths.has(voidPath)) {
+      const voidRef = doc(db, 'organizations', safeOrgId, 'voidedSales', voidId);
+      const snap = await getDoc(voidRef);
+      if (!snap.exists()) {
+        await setDoc(voidRef, {
+          id: voidId,
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          ref: clampStr(voidRecord.ref || voidId, 64, voidId),
+          cashier: clampStr(voidRecord.cashier || 'admin', 120, 'admin'),
+          reason: clampStr(voidRecord.reason || 'Customer return', 240, 'Customer return'),
+          amount: safeNum(voidRecord.amount, 0, 0),
+          items: Array.isArray(voidRecord.items) ? voidRecord.items.slice(0, 100) : [],
+          timestamp: clampStr(voidRecord.timestamp || new Date().toISOString(), 64),
+          createdAt: serverTimestamp()
+        });
+      }
+      knownExistingPaths.add(voidPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, voidPath);
@@ -529,6 +549,12 @@ export async function syncHeldSaleToCloud(orgId, heldSale, status = 'held') {
   const ref = doc(db, 'organizations', safeOrgId, 'heldSales', holdId);
 
   try {
+    if (knownExistingPaths.has(docPath)) {
+      if (status !== 'held') {
+        await updateDoc(ref, { status, updatedAt: serverTimestamp() });
+      }
+      return;
+    }
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
@@ -548,6 +574,7 @@ export async function syncHeldSaleToCloud(orgId, heldSale, status = 'held') {
         updatedAt: serverTimestamp()
       });
     }
+    knownExistingPaths.add(docPath);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
   }
@@ -565,34 +592,43 @@ export async function syncInvoiceToCloud(orgId, inv) {
   const type = inv.type === 'SUPPLIER_PURCHASE' ? 'SUPPLIER_PURCHASE' : 'CUSTOMER_INVOICE';
 
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        id: invId,
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        type,
-        partyName: clampStr(inv.partyName || 'Customer', 160, 'Customer'),
-        partyPin: clampStr(inv.partyPin || inv.partyInvoiceNo || '', 64),
-        date: clampStr(inv.date || new Date().toISOString().split('T')[0], 40),
-        dueDate: clampStr(inv.dueDate || inv.date || '', 40),
-        terms: clampStr(inv.terms || 'Net 14 Days', 80),
-        items: Array.isArray(inv.items) ? inv.items.slice(0, 100) : [],
-        subtotal: safeNum(inv.subtotal, 0, 0),
-        vat16: safeNum(inv.vat16, 0, 0),
-        exempt: safeNum(inv.exempt, 0, 0),
-        total: safeNum(inv.total, 0, 0),
-        status,
-        notes: clampStr(inv.notes || '', 500),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-    } else {
+    if (knownExistingPaths.has(docPath)) {
       await updateDoc(ref, {
         status,
         notes: clampStr(inv.notes || '', 500),
         updatedAt: serverTimestamp()
       });
+    } else {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: invId,
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          type,
+          partyName: clampStr(inv.partyName || 'Customer', 160, 'Customer'),
+          partyPin: clampStr(inv.partyPin || inv.partyInvoiceNo || '', 64),
+          date: clampStr(inv.date || new Date().toISOString().split('T')[0], 40),
+          dueDate: clampStr(inv.dueDate || inv.date || '', 40),
+          terms: clampStr(inv.terms || 'Net 14 Days', 80),
+          items: Array.isArray(inv.items) ? inv.items.slice(0, 100) : [],
+          subtotal: safeNum(inv.subtotal, 0, 0),
+          vat16: safeNum(inv.vat16, 0, 0),
+          exempt: safeNum(inv.exempt, 0, 0),
+          total: safeNum(inv.total, 0, 0),
+          status,
+          notes: clampStr(inv.notes || '', 500),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        await updateDoc(ref, {
+          status,
+          notes: clampStr(inv.notes || '', 500),
+          updatedAt: serverTimestamp()
+        });
+      }
+      knownExistingPaths.add(docPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
@@ -615,7 +651,6 @@ export async function syncStaffToCloud(orgId, staff) {
     : ['sales'];
 
   try {
-    const snap = await getDoc(staffRef);
     const updatable = {
       name: clampStr(staff.name || staff.username || 'Operator', 120, 'Operator'),
       role,
@@ -624,17 +659,23 @@ export async function syncStaffToCloud(orgId, staff) {
       permissions,
       updatedAt: serverTimestamp()
     };
-    if (!snap.exists()) {
-      await setDoc(staffRef, {
-        id: staffId,
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        username: clampStr(staff.username || staff.name || staffId, 60, staffId),
-        ...updatable,
-        createdAt: serverTimestamp()
-      });
-    } else {
+    if (knownExistingPaths.has(staffPath)) {
       await updateDoc(staffRef, updatable);
+    } else {
+      const snap = await getDoc(staffRef);
+      if (!snap.exists()) {
+        await setDoc(staffRef, {
+          id: staffId,
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          username: clampStr(staff.username || staff.name || staffId, 60, staffId),
+          ...updatable,
+          createdAt: serverTimestamp()
+        });
+      } else {
+        await updateDoc(staffRef, updatable);
+      }
+      knownExistingPaths.add(staffPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, staffPath);
@@ -704,15 +745,20 @@ export async function syncSettingsToCloud(orgId, settingsSnapshot) {
   };
 
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        ...fields
-      });
-    } else {
+    if (knownExistingPaths.has(docPath)) {
       await updateDoc(ref, fields);
+    } else {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          ...fields
+        });
+      } else {
+        await updateDoc(ref, fields);
+      }
+      knownExistingPaths.add(docPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
@@ -743,18 +789,23 @@ export async function syncPrinterDriverToCloud(orgId, drv) {
   };
 
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        id: drvId,
-        orgId: safeOrgId,
-        ownerUid: sanitizeDocId(user.uid, 'USR'),
-        ...updatable,
-        isBuiltIn: Boolean(drv.isBuiltIn),
-        createdAt: serverTimestamp()
-      });
-    } else {
+    if (knownExistingPaths.has(docPath)) {
       await updateDoc(ref, updatable);
+    } else {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: drvId,
+          orgId: safeOrgId,
+          ownerUid: sanitizeDocId(user.uid, 'USR'),
+          ...updatable,
+          isBuiltIn: Boolean(drv.isBuiltIn),
+          createdAt: serverTimestamp()
+        });
+      } else {
+        await updateDoc(ref, updatable);
+      }
+      knownExistingPaths.add(docPath);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
@@ -836,7 +887,11 @@ export async function hydrateFromCloudDatabase(orgId) {
     const orgQ = query(collection(db, orgsPath), where('ownerUid', '==', uid), limit(50));
     const orgSnap = await getDocs(orgQ);
     if (!orgSnap.empty && Array.isArray(window.organizationsList)) {
-      const cloudOrgs = orgSnap.docs.map((d) => d.data());
+      const cloudOrgs = orgSnap.docs.map((d) => {
+        knownExistingPaths.add(`organizations/${d.id}`);
+        ensuredOrgIds.add(d.id);
+        return d.data();
+      });
       cloudOrgs.forEach((co) => {
         const idx = window.organizationsList.findIndex((o) => o.id === co.id);
         if (idx >= 0) {
@@ -857,6 +912,8 @@ export async function hydrateFromCloudDatabase(orgId) {
   if (!orgExistsSnap.exists()) {
     return { loaded: false, reason: 'org_not_seeded_yet' };
   }
+  knownExistingPaths.add(`organizations/${safeOrgId}`);
+  ensuredOrgIds.add(safeOrgId);
 
   let updatedAny = false;
 
@@ -868,6 +925,7 @@ export async function hydrateFromCloudDatabase(orgId) {
     if (!snap.empty && window.state) {
       const existingIds = new Set((window.state.sales || []).map((s) => s.id));
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${salesPath}/${d.id}`);
         const s = d.data();
         if (s.status !== 'voided' && !existingIds.has(s.id)) {
           window.state.sales.push(s);
@@ -887,6 +945,7 @@ export async function hydrateFromCloudDatabase(orgId) {
     if (!snap.empty && window.state) {
       const existingIds = new Set((window.state.invoices || []).map((i) => i.id));
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${invPath}/${d.id}`);
         const inv = d.data();
         if (!existingIds.has(inv.id)) {
           window.state.invoices.push(inv);
@@ -906,6 +965,7 @@ export async function hydrateFromCloudDatabase(orgId) {
     if (!snap.empty && window.state) {
       const existingIds = new Set((window.state.heldSales || []).map((h) => `HOLD-${h.id}`));
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${heldPath}/${d.id}`);
         const h = d.data();
         if (h.status === 'held' && !existingIds.has(h.id)) {
           window.state.heldSales.push({
@@ -930,6 +990,7 @@ export async function hydrateFromCloudDatabase(orgId) {
     if (!snap.empty && window.state) {
       const existingRefs = new Set((window.state.voidedSales || []).map((v) => v.ref || v.id));
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${voidPath}/${d.id}`);
         const v = d.data();
         if (!existingRefs.has(v.ref || v.id)) {
           window.state.voidedSales.push(v);
@@ -952,6 +1013,7 @@ export async function hydrateFromCloudDatabase(orgId) {
         if (p.barcode && p.barcode !== '-') byBarcode.set(String(p.barcode).toLowerCase(), idx);
       });
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${prodPath}/${d.id}`);
         const cp = d.data();
         const key = String(cp.barcode || '').toLowerCase();
         if (key && byBarcode.has(key)) {
@@ -975,6 +1037,7 @@ export async function hydrateFromCloudDatabase(orgId) {
     if (!snap.empty && window.state) {
       const byId = new Map((window.state.users || []).map((u, idx) => [u.id, idx]));
       snap.docs.forEach((d) => {
+        knownExistingPaths.add(`${staffPath}/${d.id}`);
         const st = d.data();
         if (byId.has(st.id)) {
           window.state.users[byId.get(st.id)] = { ...window.state.users[byId.get(st.id)], ...st };
@@ -993,6 +1056,7 @@ export async function hydrateFromCloudDatabase(orgId) {
   try {
     const setSnap = await getDoc(doc(db, 'organizations', safeOrgId, 'settings', 'pos'));
     if (setSnap.exists()) {
+      knownExistingPaths.add(settingsPath);
       const cfg = setSnap.data();
       if (cfg.theme) localStorage.setItem('pos_theme', cfg.theme);
       if (cfg.activePrinterDriverId) localStorage.setItem('pos_active_driver_id', cfg.activePrinterDriverId);
@@ -1042,16 +1106,52 @@ export async function syncAllSystemDataToFirestore(onProgress = null) {
     if (typeof onProgress === 'function') onProgress(msg, syncedCount);
   };
 
-  // 1. Sync all other registered organizations
-  if (Array.isArray(window.organizationsList)) {
-    for (const o of window.organizationsList) {
+  // Helper to pre-fetch existing IDs for a subcollection in one query
+  const fetchExistingIds = async (sub, maxLim = 500) => {
+    const ids = new Set();
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'organizations', safeOrgId, sub), where('ownerUid', '==', uid), limit(maxLim))
+      );
+      snap.docs.forEach((d) => {
+        ids.add(d.id);
+        knownExistingPaths.add(`organizations/${safeOrgId}/${sub}/${d.id}`);
+      });
+    } catch (e) {}
+    return ids;
+  };
+
+  // Helper to commit an array of write operations in bounded 350-op batches
+  const commitInBatches = async (items, buildOpFn, labelPath) => {
+    const CHUNK_SIZE = 350;
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      let ops = 0;
+      for (const item of chunk) {
+        if (buildOpFn(batch, item)) ops++;
+      }
+      if (ops > 0) {
+        try {
+          await batch.commit();
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, labelPath);
+        }
+      }
+      syncedCount += chunk.length;
+    }
+  };
+
+  // 1. Sync other registered organizations concurrently
+  if (Array.isArray(window.organizationsList) && window.organizationsList.length > 0) {
+    await Promise.all(window.organizationsList.map(async (o) => {
       await ensureOrganizationDoc(o);
       syncedCount++;
-    }
+    }));
   }
   report('Organizations synced...');
 
-  // 2. Sync POS Settings
+  // 2. Sync POS Settings & pre-fetch existing IDs across collections in parallel
   const settingsSnapshot = {
     theme: st.theme || 'dark',
     activePrinterDriverId: st.activePrinterDriverId || 'drv-escpos-generic',
@@ -1072,61 +1172,190 @@ export async function syncAllSystemDataToFirestore(onProgress = null) {
     footer1: localStorage.getItem('pos_receipt_footer_1') || org.receiptFooter || '',
     footer2: localStorage.getItem('pos_receipt_footer_2') || ''
   };
-  await syncSettingsToCloud(safeOrgId, settingsSnapshot);
-  syncedCount++;
-  report('Terminal settings synced...');
 
-  // 3. Sync Printer Drivers
-  for (const drv of (st.printerDrivers || [])) {
-    await syncPrinterDriverToCloud(safeOrgId, drv);
-    syncedCount++;
-  }
+  const [
+    ,
+    existingDriverIds,
+    existingInvIds,
+    existingHeldIds,
+    existingVoidIds,
+    existingSaleIds,
+    existingProductIds
+  ] = await Promise.all([
+    syncSettingsToCloud(safeOrgId, settingsSnapshot),
+    fetchExistingIds('printerDrivers', 100),
+    fetchExistingIds('invoices', 500),
+    fetchExistingIds('heldSales', 100),
+    fetchExistingIds('voidedSales', 500),
+    fetchExistingIds('sales', 500),
+    fetchExistingIds('products', 3000)
+  ]);
+  syncedCount++;
+  report('Terminal settings & index maps ready...');
+
+  // 3. Batch sync Printer Drivers
+  await commitInBatches(st.printerDrivers || [], (batch, drv) => {
+    const drvId = sanitizeDocId(drv.id || `DRV-${Date.now()}`, 'DRV');
+    const ref = doc(db, 'organizations', safeOrgId, 'printerDrivers', drvId);
+    const updatable = {
+      name: clampStr(drv.name || 'Printer Driver', 120, 'Printer Driver'),
+      brand: clampStr(drv.brand || 'Generic', 60),
+      emulation: clampStr(drv.emulation || 'ESC/POS', 40),
+      width: drv.width === '58mm' ? '58mm' : '80mm',
+      columns: Math.min(120, Math.max(16, safeNum(drv.columns, 42, 16))),
+      baudRate: Math.min(921600, Math.max(1200, safeNum(drv.baudRate, 9600, 1200))),
+      initCommand: clampStr(drv.initCommand || '1B40', 40),
+      cutCommand: clampStr(drv.cutCommand || '1D564100', 40),
+      drawerKick: clampStr(drv.drawerKick || '1B700019FA', 40),
+      codepage: clampStr(drv.codepage || 'PC437', 32),
+      feedLines: Math.min(20, Math.max(0, safeNum(drv.feedLines, 3, 0))),
+      updatedAt: serverTimestamp()
+    };
+    if (existingDriverIds.has(drvId)) {
+      batch.update(ref, updatable);
+    } else {
+      batch.set(ref, { id: drvId, orgId: safeOrgId, ownerUid: uid, ...updatable, isBuiltIn: Boolean(drv.isBuiltIn), createdAt: serverTimestamp() });
+      existingDriverIds.add(drvId);
+      knownExistingPaths.add(`organizations/${safeOrgId}/printerDrivers/${drvId}`);
+    }
+    return true;
+  }, `organizations/${safeOrgId}/printerDrivers`);
   report('Printer drivers synced...');
 
-  // 4. Sync Staff & Isolated Credentials
-  for (const u of (st.users || [])) {
+  // 4. Sync Staff & Isolated Credentials concurrently
+  await Promise.all((st.users || []).map(async (u) => {
     await syncStaffToCloud(safeOrgId, u);
     syncedCount++;
-  }
+  }));
   report('Staff registry synced...');
 
-  // 5. Sync Invoices
-  for (const inv of (st.invoices || [])) {
-    await syncInvoiceToCloud(safeOrgId, inv);
-    syncedCount++;
-  }
+  // 5. Batch sync Invoices
+  const validInvStatuses = ['UNPAID / CREDIT', 'PARTIAL', 'PAID', 'CANCELLED'];
+  await commitInBatches(st.invoices || [], (batch, inv) => {
+    const invId = sanitizeDocId(inv.id || `INV-${Date.now()}`, 'INV');
+    const ref = doc(db, 'organizations', safeOrgId, 'invoices', invId);
+    const status = validInvStatuses.includes(inv.status) ? inv.status : 'UNPAID / CREDIT';
+    const type = inv.type === 'SUPPLIER_PURCHASE' ? 'SUPPLIER_PURCHASE' : 'CUSTOMER_INVOICE';
+    if (existingInvIds.has(invId)) {
+      batch.update(ref, { status, notes: clampStr(inv.notes || '', 500), updatedAt: serverTimestamp() });
+    } else {
+      batch.set(ref, {
+        id: invId,
+        orgId: safeOrgId,
+        ownerUid: uid,
+        type,
+        partyName: clampStr(inv.partyName || 'Customer', 160, 'Customer'),
+        partyPin: clampStr(inv.partyPin || inv.partyInvoiceNo || '', 64),
+        date: clampStr(inv.date || new Date().toISOString().split('T')[0], 40),
+        dueDate: clampStr(inv.dueDate || inv.date || '', 40),
+        terms: clampStr(inv.terms || 'Net 14 Days', 80),
+        items: Array.isArray(inv.items) ? inv.items.slice(0, 100) : [],
+        subtotal: safeNum(inv.subtotal, 0, 0),
+        vat16: safeNum(inv.vat16, 0, 0),
+        exempt: safeNum(inv.exempt, 0, 0),
+        total: safeNum(inv.total, 0, 0),
+        status,
+        notes: clampStr(inv.notes || '', 500),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      existingInvIds.add(invId);
+      knownExistingPaths.add(`organizations/${safeOrgId}/invoices/${invId}`);
+    }
+    return true;
+  }, `organizations/${safeOrgId}/invoices`);
   report('Invoices & purchases synced...');
 
-  // 6. Sync Held Sales & Voided Sales
-  for (const hs of (st.heldSales || [])) {
-    await syncHeldSaleToCloud(safeOrgId, hs, 'held');
-    syncedCount++;
-  }
-  for (const vs of (st.voidedSales || [])) {
-    await syncVoidedSaleToCloud(safeOrgId, vs);
-    syncedCount++;
-  }
+  // 6. Batch sync Held Sales & Voided Sales
+  await commitInBatches(st.heldSales || [], (batch, hs) => {
+    const holdId = sanitizeDocId(`HOLD-${hs.id || Date.now()}`, 'HOLD');
+    if (existingHeldIds.has(holdId)) return false;
+    const ref = doc(db, 'organizations', safeOrgId, 'heldSales', holdId);
+    batch.set(ref, {
+      id: holdId,
+      orgId: safeOrgId,
+      ownerUid: uid,
+      items: Array.isArray(hs.items) ? hs.items.slice(0, 100) : [],
+      subtotal: safeNum(hs.subtotal, 0, 0),
+      timestamp: clampStr(hs.timestamp || new Date().toLocaleTimeString(), 64),
+      status: 'held',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    existingHeldIds.add(holdId);
+    knownExistingPaths.add(`organizations/${safeOrgId}/heldSales/${holdId}`);
+    return true;
+  }, `organizations/${safeOrgId}/heldSales`);
+
+  await commitInBatches(st.voidedSales || [], (batch, vs) => {
+    const voidId = sanitizeDocId(vs.id || vs.ref || `VOID-${Date.now()}`, 'VOID');
+    if (existingVoidIds.has(voidId)) return false;
+    const ref = doc(db, 'organizations', safeOrgId, 'voidedSales', voidId);
+    batch.set(ref, {
+      id: voidId,
+      orgId: safeOrgId,
+      ownerUid: uid,
+      ref: clampStr(vs.ref || voidId, 64, voidId),
+      cashier: clampStr(vs.cashier || 'admin', 120, 'admin'),
+      reason: clampStr(vs.reason || 'Customer return', 240, 'Customer return'),
+      amount: safeNum(vs.amount, 0, 0),
+      items: Array.isArray(vs.items) ? vs.items.slice(0, 100) : [],
+      timestamp: clampStr(vs.timestamp || new Date().toISOString(), 64),
+      createdAt: serverTimestamp()
+    });
+    existingVoidIds.add(voidId);
+    knownExistingPaths.add(`organizations/${safeOrgId}/voidedSales/${voidId}`);
+    return true;
+  }, `organizations/${safeOrgId}/voidedSales`);
   report('Held & voided ledgers synced...');
 
-  // 7. Sync Sales Transactions
-  for (const s of (st.sales || [])) {
-    await syncSaleToCloud(safeOrgId, s);
-    syncedCount++;
-  }
+  // 7. Batch sync Sales Transactions (insert-only for missing records)
+  const allowedMethods = ['cash', 'mpesa', 'card', 'split', 'credit'];
+  await commitInBatches(st.sales || [], (batch, s) => {
+    const saleId = sanitizeDocId(s.id || `TXN-${Date.now()}`, 'TXN');
+    if (existingSaleIds.has(saleId)) return false;
+    const ref = doc(db, 'organizations', safeOrgId, 'sales', saleId);
+    const rawMethod = String(s.paymentMethod || 'cash').toLowerCase();
+    const paymentMethod = allowedMethods.includes(rawMethod) ? rawMethod : 'cash';
+    const items = Array.isArray(s.items)
+      ? s.items.slice(0, 100).map((it) => ({
+          barcode: clampStr(it.barcode || '-', 80, '-'),
+          name: clampStr(it.name || 'Item', 160, 'Item'),
+          retailPrice: safeNum(it.retailPrice ?? it.price, 0, 0),
+          price: safeNum(it.price ?? it.retailPrice, 0, 0),
+          taxRate: Math.min(100, safeNum(it.taxRate, 16, 0)),
+          qty: safeNum(it.qty, 1, 0)
+        }))
+      : [];
+    batch.set(ref, {
+      id: saleId,
+      orgId: safeOrgId,
+      ownerUid: uid,
+      ref: clampStr(s.ref || saleId, 64, saleId),
+      cashier: clampStr(s.cashier || 'admin', 120, 'admin'),
+      cashierId: clampStr(s.cashierId || 'USR-001', 128, 'USR-001'),
+      tillId: clampStr(s.tillId || 'Till-01', 40, 'Till-01'),
+      items,
+      subtotal: safeNum(s.subtotal, 0, 0),
+      tax: safeNum(s.tax, 0, 0),
+      discount: safeNum(s.discount, 0, 0),
+      total: safeNum(s.total ?? s.subtotal, 0, 0),
+      paymentMethod,
+      tendered: safeNum(s.tendered ?? s.subtotal, 0, 0),
+      change: safeNum(s.change, 0, 0),
+      status: s.status === 'voided' ? 'voided' : 'completed',
+      timestamp: clampStr(s.timestamp || new Date().toISOString(), 64),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    existingSaleIds.add(saleId);
+    knownExistingPaths.add(`organizations/${safeOrgId}/sales/${saleId}`);
+    return true;
+  }, `organizations/${safeOrgId}/sales`);
   report('Sales ledger synced...');
 
-  // 8. Sync Product Catalog in chunked batches (check existing IDs once to avoid createdAt mismatch)
-  const existingProductIds = new Set();
+  // 8. Sync Product Catalog in chunked batches
   const prodPath = `organizations/${safeOrgId}/products`;
-  try {
-    const existingSnap = await getDocs(
-      query(collection(db, 'organizations', safeOrgId, 'products'), where('ownerUid', '==', uid), limit(3000))
-    );
-    existingSnap.docs.forEach((d) => existingProductIds.add(d.id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, prodPath);
-  }
-
   const products = Array.isArray(st.products) ? st.products : [];
   const CHUNK_SIZE = 350;
   for (let i = 0; i < products.length; i += CHUNK_SIZE) {
@@ -1147,6 +1376,7 @@ export async function syncAllSystemDataToFirestore(onProgress = null) {
           createdAt: serverTimestamp()
         });
         existingProductIds.add(prodId);
+        knownExistingPaths.add(`${prodPath}/${prodId}`);
       }
     });
     try {

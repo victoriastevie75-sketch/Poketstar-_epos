@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { sanitizeString } = require('../middleware/security');
+const { sanitizeString, requireAuth, requireRole } = require('../middleware/security');
 const { getOrgProducts, saveOrgProducts } = require('../services/tenant.service');
 
 /**
  * Products Routes — Multi-Tenant Scoped
  * Handles isolated product catalog, inventory, and bulk imports per organization
  */
+
+router.use(requireAuth);
 
 router.get('/', (req, res) => {
   const orgId = req.orgId || 'default';
@@ -31,7 +33,7 @@ router.get('/search', (req, res) => {
   }
 
   const products = getOrgProducts(orgId);
-  const query = q.toLowerCase();
+  const query = String(q).toLowerCase();
   const results = products.filter(p =>
     (p.name && p.name.toLowerCase().includes(query)) ||
     (p.barcode && p.barcode.includes(query)) ||
@@ -78,7 +80,7 @@ router.get('/:id', (req, res) => {
   });
 });
 
-router.post('/', (req, res) => {
+router.post('/', requireRole('admin', 'manager', 'inventory'), (req, res) => {
   const orgId = req.orgId || 'default';
   const { name, barcode, sku, price, qty, quantity, cost, buyingPrice, category, taxRate } = req.body;
   
@@ -166,7 +168,7 @@ router.post('/', (req, res) => {
 /**
  * Bulk Import / CSV Import Route (Scoped per Organization)
  */
-router.post(['/bulk-import', '/import-csv'], (req, res) => {
+router.post(['/bulk-import', '/import-csv'], requireRole('admin', 'manager', 'inventory'), (req, res) => {
   const orgId = req.orgId || 'default';
   const { items, products: incomingProducts, mode = 'merge', stockMode = 'replace' } = req.body || {};
   const listToImport = Array.isArray(items) ? items : (Array.isArray(incomingProducts) ? incomingProducts : (Array.isArray(req.body) ? req.body : null));
@@ -287,7 +289,7 @@ router.post(['/bulk-import', '/import-csv'], (req, res) => {
   }
 });
 
-router.put('/:id', (req, res) => {
+router.put('/:id', requireRole('admin', 'manager', 'inventory'), (req, res) => {
   const orgId = req.orgId || 'default';
   const { name, barcode, price, qty, category, taxRate } = req.body;
   const products = getOrgProducts(orgId);
@@ -328,7 +330,7 @@ router.put('/:id', (req, res) => {
   }
 });
 
-router.delete('/:id', (req, res) => {
+router.delete('/:id', requireRole('admin', 'manager', 'inventory'), (req, res) => {
   const orgId = req.orgId || 'default';
   const products = getOrgProducts(orgId);
   const index = products.findIndex(p => p.id === req.params.id || p.barcode === req.params.id);

@@ -10,7 +10,9 @@ const {
   isValidIpv4,
   isValidPort,
   resolveSafePath,
-  sanitizeHtml
+  sanitizeHtml,
+  requireAuth,
+  requireAdmin
 } = require('../middleware/security');
 
 const receiptsDir = path.join(__dirname, '../../receipts');
@@ -35,17 +37,13 @@ function textToEscPosBuffer(text) {
   return Buffer.concat([init, body, cut]);
 }
 
-// Helper: Attach printing cookies with SameSite=None and Secure
+// Helper: Attach printing cookies cleanly without wildcard CORS override
 function attachPrintingCookies(res) {
   try {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-POS-Role, X-Organization-Id');
     const cookieOpts = {
       maxAge: 365 * 24 * 60 * 60 * 1000,
       httpOnly: false,
-      sameSite: 'none',
-      secure: true,
+      sameSite: 'lax',
       path: '/'
     };
     res.cookie('pos_print_cookie', 'allowed', cookieOpts);
@@ -54,13 +52,6 @@ function attachPrintingCookies(res) {
     res.cookie('pos_print_session', 'session_' + Date.now(), cookieOpts);
   } catch (e) {}
 }
-
-router.options('*', (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-POS-Role, X-Organization-Id');
-  res.sendStatus(204);
-});
 
 // GET & POST printing cookies management
 router.get('/cookies', (req, res) => {
@@ -114,11 +105,14 @@ router.get('/status', (req, res) => {
 });
 
 // GET installed OS printers for system-powered printing selection
-router.get('/printers', (req, res) => {
+router.get('/printers', requireAuth, (req, res) => {
   attachPrintingCookies(res);
   if (process.platform === 'win32') {
-    const psCmd = `powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Printer | Select-Object Name, Default, PrinterStatus, DriverName, PortName | ConvertTo-Json -Compress"`;
-    exec(psCmd, { windowsHide: true, timeout: 4500 }, (err, stdout) => {
+    execFile(
+      'powershell.exe',
+      ['-WindowStyle', 'Hidden', '-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Printer | Select-Object Name, Default, PrinterStatus, DriverName, PortName | ConvertTo-Json -Compress'],
+      { windowsHide: true, timeout: 4500 },
+      (err, stdout) => {
       let printers = [];
       let defaultPrinter = '';
       if (!err && stdout && stdout.trim()) {
@@ -199,7 +193,7 @@ router.get('/printers', (req, res) => {
 });
 
 // POST send print job to server spooler & hardware
-router.post('/print', printerLimiter, (req, res) => {
+router.post('/print', requireAuth, printerLimiter, (req, res) => {
   attachPrintingCookies(res);
   const { content, title, width, saleId, printerIp, printerPort, printerName } = req.body;
   if (!content || typeof content !== 'string') {
@@ -359,22 +353,26 @@ public class PosRawPrinter {
     ].join('; ');
 
     const encodedScript = Buffer.from(psScript, 'utf16le').toString('base64');
-    const psCmd = `powershell.exe -WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand ${encodedScript}`;
-    exec(psCmd, { windowsHide: true, timeout: 5000 }, (error, stdout) => {
-      clearTimeout(timer);
-      const out = String(stdout || '').trim();
-      if (!error && out.includes('PRINTED_RAW:')) {
-        console.log('[Printer Spooler] Dispatched raw ESC/POS via Windows Spooler:', out);
-        finishResponse(true, 'windows-raw-spooler');
-      } else if (!error && out.includes('PRINTED:')) {
-        console.log('[Printer Spooler] Successfully sent receipt to Windows printer:', out);
-        finishResponse(true, 'windows-spooler');
-      } else {
-        finishResponse(false, 'server-spooler');
+    execFile(
+      'powershell.exe',
+      ['-WindowStyle', 'Hidden', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedScript],
+      { windowsHide: true, timeout: 5000 },
+      (error, stdout) => {
+        clearTimeout(timer);
+        const out = String(stdout || '').trim();
+        if (!error && out.includes('PRINTED_RAW:')) {
+          console.log('[Printer Spooler] Dispatched raw ESC/POS via Windows Spooler:', out);
+          finishResponse(true, 'windows-raw-spooler');
+        } else if (!error && out.includes('PRINTED:')) {
+          console.log('[Printer Spooler] Successfully sent receipt to Windows printer:', out);
+          finishResponse(true, 'windows-spooler');
+        } else {
+          finishResponse(false, 'server-spooler');
+        }
       }
-    });
+    );
   } else {
-    // Linux / POS Terminal direct USB thermal device node or CUPS silent spooling
+    // Linux / POS Terminal direct USB thermal device node or CUPS silent spooling (no shell execution)
     const usbNodes = ['/dev/usb/lp0', '/dev/usb/lp1', '/dev/lp0', '/dev/ttyUSB0', '/dev/ttyACM0'];
     let wroteDirectUsb = false;
     for (const nodePath of usbNodes) {
@@ -391,33 +389,32 @@ public class PosRawPrinter {
     }
 
     if (!wroteDirectUsb) {
-      exec('which lp || which lpr', { windowsHide: true, timeout: 1500 }, (err, stdout) => {
-        if (!err && stdout && stdout.trim()) {
-          const bin = stdout.trim().split('\n')[0];
-          const destFlag = cleanPrinterName ? (bin.endsWith('lp') ? `-d "${cleanPrinterName}"` : `-P "${cleanPrinterName}"`) : '';
-          const cmd = bin.endsWith('lp')
-            ? `${bin} -o raw ${destFlag} "${latestPath}" || ${bin} ${destFlag} "${latestPath}"`
-            : `${bin} -l ${destFlag} "${latestPath}" || ${bin} ${destFlag} "${latestPath}"`;
-          exec(cmd, { windowsHide: true, timeout: 2500 }, (lpErr) => {
-            clearTimeout(timer);
-            if (!lpErr) {
-              console.log('[Printer Spooler] Sent to Linux/CUPS printer');
-              finishResponse(true, 'cups-spooler');
-            } else {
-              finishResponse(false, 'server-spooler');
-            }
-          });
-        } else {
+      const candidates = ['/usr/bin/lp', '/bin/lp', '/usr/bin/lpr', '/bin/lpr'];
+      const bin = candidates.find(p => fs.existsSync(p));
+      if (bin) {
+        const isLp = bin.endsWith('/lp');
+        const args = isLp
+          ? (cleanPrinterName ? ['-o', 'raw', '-d', cleanPrinterName, latestPath] : ['-o', 'raw', latestPath])
+          : (cleanPrinterName ? ['-l', '-P', cleanPrinterName, latestPath] : ['-l', latestPath]);
+        execFile(bin, args, { windowsHide: true, timeout: 2500 }, (lpErr) => {
           clearTimeout(timer);
-          finishResponse(false, 'server-spooler');
-        }
-      });
+          if (!lpErr) {
+            console.log('[Printer Spooler] Sent to Linux/CUPS printer');
+            finishResponse(true, 'cups-spooler');
+          } else {
+            finishResponse(false, 'server-spooler');
+          }
+        });
+      } else {
+        clearTimeout(timer);
+        finishResponse(false, 'server-spooler');
+      }
     }
   }
 });
 
 // GET latest spooled receipt as text or JSON
-router.get('/latest', (req, res) => {
+router.get('/latest', requireAuth, (req, res) => {
   const latestPath = path.join(receiptsDir, 'latest_receipt.txt');
   if (fs.existsSync(latestPath)) {
     try {
@@ -439,7 +436,7 @@ router.get('/latest', (req, res) => {
 });
 
 // GET standalone printable thermal receipt slip page (for popup or direct printing)
-router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
+router.get(['/view', '/view/:filename', '/print-slip'], requireAuth, (req, res) => {
   let content = '';
   const filename = req.params.filename;
   if (filename) {
@@ -460,9 +457,10 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
     }
   }
 
-  const width = req.query.width || '80mm';
-  const size = req.query.size || 'large';
-  const autoPrint = req.query.autoprint === '1' || req.query.print === 'true';
+  const rawWidth = String(req.query.width || '80mm').toLowerCase();
+  const width = ['58mm', '80mm', 'a4'].includes(rawWidth) ? rawWidth : '80mm';
+  const rawSize = String(req.query.size || 'large').toLowerCase();
+  const size = ['xs', 'small', 'regular', 'large', 'xl'].includes(rawSize) ? rawSize : 'large';
   const paperWidth = width === '58mm' ? '48mm' : (width === 'a4' ? '95mm' : '72mm');
   const pageSize = width === '58mm' ? '58mm auto' : (width === 'a4' ? 'A4' : '80mm auto');
 
@@ -555,11 +553,11 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
   <div class="no-print action-bar">
     <div style="font-weight: 600; color: #334155;">System Receipt Slip</div>
     <div style="display: flex; gap: 6px;">
-      <button class="action-btn" onclick="fetch('/api/printer/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:document.querySelector('pre').textContent,width:'${width}'})})">Send to System Printer</button>
+      <button class="action-btn" onclick="fetch('/api/printer/print',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:document.querySelector('pre').textContent,width:'${width}'})})">Send to System Printer</button>
       <button class="action-btn secondary" onclick="window.close()">Close</button>
     </div>
   </div>
-  <pre>${content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+  <pre>${sanitizeHtml(content)}</pre>
 </body>
 </html>`;
 
@@ -567,18 +565,22 @@ router.get(['/view', '/view/:filename', '/print-slip'], (req, res) => {
   res.send(html);
 });
 
-// GET raw receipt text file download
-router.get('/file/:filename', (req, res) => {
-  const safeName = path.basename(req.params.filename);
-  const target = path.join(receiptsDir, safeName.endsWith('.txt') ? safeName : safeName + '.txt');
+// GET raw receipt text file download (safe path locked inside receiptsDir)
+router.get('/file/:filename', requireAuth, (req, res) => {
+  const requested = String(req.params.filename || '');
+  const withExt = requested.endsWith('.txt') ? requested : `${requested}.txt`;
+  const target = resolveSafePath(receiptsDir, withExt);
+  if (!target) {
+    return res.status(400).json({ error: 'Invalid receipt filename.' });
+  }
   if (fs.existsSync(target)) {
-    return res.download(target, safeName);
+    return res.download(target, path.basename(target));
   }
   res.status(404).json({ error: 'Receipt file not found.' });
 });
 
 // POST test print job
-router.post('/test', (req, res) => {
+router.post('/test', requireAuth, (req, res) => {
   const width = req.body.width || '80mm';
   const divider = width === '58mm' ? '--------------------------------' : '==========================================';
   const testText = [
@@ -619,13 +621,9 @@ router.post('/test', (req, res) => {
   });
 });
 
-// POST reset printer engine and purge spool buffers (Admin only)
-router.post('/reset', (req, res) => {
+// POST reset printer engine and purge spool buffers (Admin only - verified JWT)
+router.post('/reset', requireAuth, requireAdmin, (req, res) => {
   attachPrintingCookies(res);
-  const role = (req.headers['x-pos-role'] || (req.body && req.body.role) || '').toLowerCase();
-  if (role !== 'admin') {
-    return res.status(403).json({ error: 'Access denied: Only administrators can reset the thermal printer engine and spooler.' });
-  }
   try {
     if (fs.existsSync(receiptsDir)) {
       const files = fs.readdirSync(receiptsDir);
@@ -658,7 +656,7 @@ router.post('/reset', (req, res) => {
 });
 
 // GET custom printer drivers
-router.get('/drivers', (req, res) => {
+router.get('/drivers', requireAuth, (req, res) => {
   const driversFilePath = path.join(receiptsDir, 'printer_drivers.json');
   if (fs.existsSync(driversFilePath)) {
     try {
@@ -683,13 +681,9 @@ router.get('/drivers', (req, res) => {
   res.json({ status: 'success', drivers: [] });
 });
 
-// POST create and save printer driver directly to index.html and server storage (Admin only)
-router.post('/save-driver-to-html', (req, res) => {
+// POST create and save printer driver directly to index.html and server storage (Admin only - verified JWT)
+router.post('/save-driver-to-html', requireAuth, requireAdmin, (req, res) => {
   attachPrintingCookies(res);
-  const role = (req.headers['x-pos-role'] || (req.body && req.body.role) || '').toLowerCase();
-  if (role !== 'admin') {
-    return res.status(403).json({ error: 'Access denied: Only administrators can create and save printer drivers to HTML.' });
-  }
   const { drivers, driver } = req.body;
 
   let driversList = [];

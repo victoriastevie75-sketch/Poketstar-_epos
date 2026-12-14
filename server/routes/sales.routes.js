@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { sanitizeString } = require('../middleware/security');
+const { sanitizeString, requireAuth, requireAdmin } = require('../middleware/security');
 const { getOrgSales, saveOrgSales } = require('../services/tenant.service');
 
 /**
  * Sales Routes — Multi-Tenant Scoped
  * Handles isolated sales transactions, receipts, and reporting per organization
  */
+
+router.use(requireAuth);
 
 router.get('/', (req, res) => {
   const orgId = req.orgId || 'default';
@@ -84,26 +86,30 @@ router.post('/', (req, res) => {
   const orgId = req.orgId || 'default';
   const { items, totals, total, payment, paymentMethod, tendered, change, subtotal, ref, cashier, tillId } = req.body;
   
-  if (!items || (!totals && total === undefined && subtotal === undefined)) {
+  if (!Array.isArray(items) || items.length === 0 || (!totals && total === undefined && subtotal === undefined)) {
     return res.status(400).json({
       status: 'error',
-      message: 'Items and total or payment information are required'
+      message: 'Valid items array and total or payment information are required'
     });
   }
 
   const sales = getOrgSales(orgId);
-  const grandTotal = Number(totals?.grand !== undefined ? totals.grand : (total !== undefined ? total : (subtotal || 0))) || 0;
-  const rawSubtotal = Number(totals?.subtotal !== undefined ? totals.subtotal : (subtotal !== undefined ? subtotal : grandTotal)) || grandTotal;
-  const rawTax = Number(totals?.tax !== undefined ? totals.tax : 0) || 0;
-  const rawDiscount = Number(totals?.discount !== undefined ? totals.discount : 0) || 0;
-  const payMethod = paymentMethod || payment?.method || 'cash';
-  const tenderedAmt = Number(tendered !== undefined ? tendered : (payment?.tendered !== undefined ? payment.tendered : grandTotal)) || grandTotal;
-  const changeAmt = Number(change !== undefined ? change : (payment?.change !== undefined ? payment.change : Math.max(0, tenderedAmt - grandTotal))) || 0;
+  const rawGrand = Number(totals?.grand !== undefined ? totals.grand : (total !== undefined ? total : (subtotal || 0)));
+  const grandTotal = Number.isFinite(rawGrand) ? Math.max(0, rawGrand) : 0;
+  const rawSub = Number(totals?.subtotal !== undefined ? totals.subtotal : (subtotal !== undefined ? subtotal : grandTotal));
+  const rawSubtotal = Number.isFinite(rawSub) ? Math.max(0, rawSub) : grandTotal;
+  const rawTax = Math.max(0, Number(totals?.tax !== undefined ? totals.tax : 0) || 0);
+  const rawDiscount = Math.max(0, Number(totals?.discount !== undefined ? totals.discount : 0) || 0);
+  const payMethod = sanitizeString(String(paymentMethod || payment?.method || 'cash'), 32) || 'cash';
+  const rawTendered = Number(tendered !== undefined ? tendered : (payment?.tendered !== undefined ? payment.tendered : grandTotal));
+  const tenderedAmt = Number.isFinite(rawTendered) ? Math.max(0, rawTendered) : grandTotal;
+  const rawChange = Number(change !== undefined ? change : (payment?.change !== undefined ? payment.change : Math.max(0, tenderedAmt - grandTotal)));
+  const changeAmt = Number.isFinite(rawChange) ? Math.max(0, rawChange) : 0;
 
   const newSale = {
-    id: req.body.id || `SALE-${Date.now()}`,
+    id: req.body.id ? sanitizeString(String(req.body.id), 64) : `SALE-${Date.now()}`,
     organizationId: orgId,
-    items: Array.isArray(items) ? items : [],
+    items,
     totals: {
       subtotal: rawSubtotal,
       tax: rawTax,
@@ -116,9 +122,9 @@ router.post('/', (req, res) => {
       tendered: tenderedAmt,
       change: changeAmt
     },
-    ref: ref || `REC-${Date.now().toString().slice(-6)}`,
-    cashier: cashier || req.body.cashierName || 'admin',
-    tillId: tillId || 'Till-01',
+    ref: ref ? sanitizeString(String(ref), 64) : `REC-${Date.now().toString().slice(-6)}`,
+    cashier: sanitizeString(String(cashier || req.body.cashierName || req.user.name || req.user.username || 'admin'), 100),
+    tillId: sanitizeString(String(tillId || req.user.tillId || 'Till-01'), 40),
     created_at: req.body.created_at || new Date().toISOString()
   };
 
@@ -139,7 +145,7 @@ router.post('/', (req, res) => {
   }
 });
 
-router.delete('/:id', (req, res) => {
+router.delete('/:id', requireAdmin, (req, res) => {
   const orgId = req.orgId || 'default';
   const sales = getOrgSales(orgId);
   const index = sales.findIndex(s => s.id === req.params.id);

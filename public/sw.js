@@ -1,7 +1,7 @@
 // Poket Star EPOS — Progressive Web App Service Worker
 // Instant Standalone Boot & 100% Offline Access (Bypasses Cold-Start Interstitials)
 
-const CACHE_NAME = 'poketstar-pos-v8.0';
+const CACHE_NAME = 'poketstar-pos-v8.1';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

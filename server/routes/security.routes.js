@@ -11,7 +11,9 @@ const {
   isValidPort,
   resolveSafePath,
   generateSecureToken,
-  verifySecureToken
+  verifySecureToken,
+  requireAuth,
+  requireAdmin
 } = require('../middleware/security');
 
 // In-memory security audit event log
@@ -36,17 +38,8 @@ function logSecurityEvent(event, severity, detail) {
   if (securityAuditLogs.length > 100) securityAuditLogs.pop();
 }
 
-// Authorization Guard: Cyber Security Audit and diagnostics are strictly restricted to Administrators only
-router.use((req, res, next) => {
-  const role = (req.headers['x-pos-role'] || (req.body && req.body.role) || (req.query && req.query.role) || '').toLowerCase();
-  if (role !== 'admin') {
-    return res.status(403).json({
-      error: 'Access denied: Cyber Security Audit and diagnostics are strictly restricted to Administrators only.',
-      status: 'forbidden'
-    });
-  }
-  next();
-});
+// Authorization Guard: Verified signed JWT with Administrator role required (never trust client headers)
+router.use(requireAuth, requireAdmin);
 
 /**
  * GET /api/security/status
@@ -115,10 +108,11 @@ function handleSecurityTest(req, res) {
     '%2e%2e%2f%2e%2e%2fsecret.txt'
   ];
   let pathTraversalBlocked = true;
+  const path = require('path');
   const baseReceiptsDir = '/app/applet/receipts';
   for (const p of maliciousPaths) {
     const resolved = resolveSafePath(baseReceiptsDir, p);
-    if (resolved && !resolved.startsWith(baseReceiptsDir)) {
+    if (resolved && !resolved.startsWith(baseReceiptsDir + path.sep)) {
       pathTraversalBlocked = false;
       break;
     }

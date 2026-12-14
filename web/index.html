@@ -682,9 +682,7 @@
         /* Right Cart & Bill Pane */
         .cart-pane {
             padding: 1.15rem;
-            background: var(--surface-cart-glass);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
+            background: var(--card);
             border: 1px solid var(--border);
             border-radius: 6px;
             display: flex;
@@ -902,9 +900,7 @@
             align-items: center;
             justify-content: center;
             gap: 2.5rem;
-            background: var(--surface-glass);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: var(--card);
             position: relative;
             z-index: 1;
             color: var(--ink);
@@ -1145,9 +1141,7 @@
         }
 
         .desktop-login-window {
-            background: var(--surface-glass);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
+            background: var(--card);
             border: 1px solid var(--border);
             border-radius: 10px;
             width: 100%;
@@ -1156,9 +1150,16 @@
             position: relative;
             color: var(--ink);
             overflow: hidden;
-            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
             user-select: none;
-            transition: transform 0.2s ease, max-width 0.2s ease;
+            will-change: transform, opacity;
+            transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), max-width 0.2s ease;
+        }
+
+        body.intro-playing .desktop-login-window {
+            opacity: 0;
+            transform: translateY(16px) scale(0.985);
+            pointer-events: none;
         }
 
         .desktop-login-window.maximized {
@@ -2393,7 +2394,7 @@
             -webkit-text-security: none !important;
             text-security: none !important;
         }
-        /* 3-Second Colliding Shopping Baskets Standalone Startup Video */
+        /* 3-Second Photorealistic Colliding Shopping Trolleys Startup Sequence */
         #posStartupVideoSplash {
             position: fixed;
             inset: 0;
@@ -2401,16 +2402,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: radial-gradient(circle at 50% 42%, #171c28 0%, #0b0d14 62%, #06070b 100%);
+            background: #0a0d14;
             overflow: hidden;
             opacity: 1;
-            transform: scale(1);
-            transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: opacity;
+            transition: opacity 0.54s cubic-bezier(0.22, 1, 0.36, 1);
             user-select: none;
         }
         #posStartupVideoSplash.fade-out {
             opacity: 0;
-            transform: scale(1.035);
             pointer-events: none;
         }
         #posStartupVideoSplash.hidden {
@@ -2422,6 +2422,7 @@
             width: 100%;
             height: 100%;
             display: block;
+            transform: translateZ(0);
         }
         .pos-intro-hud {
             position: absolute;
@@ -2438,17 +2439,19 @@
         }
         .pos-intro-progress-track {
             width: 100%;
-            height: 3px;
-            background: rgba(255, 255, 255, 0.14);
+            height: 2.5px;
+            background: rgba(255, 255, 255, 0.16);
             border-radius: 999px;
             overflow: hidden;
         }
         .pos-intro-progress-fill {
-            width: 0%;
+            width: 100%;
             height: 100%;
-            background: linear-gradient(90deg, #dc2626 0%, #fbbf24 50%, #2563eb 100%);
+            background: linear-gradient(90deg, #dc2626 0%, #f59e0b 50%, #2563eb 100%);
             border-radius: 999px;
-            will-change: width;
+            transform-origin: left center;
+            transform: scaleX(0);
+            will-change: transform;
         }
         .pos-intro-meta-row {
             width: 100%;
@@ -2457,7 +2460,7 @@
             align-items: center;
             font-size: 11px;
             font-weight: 600;
-            color: rgba(226, 232, 240, 0.72);
+            color: rgba(241, 245, 249, 0.78);
             font-variant-numeric: tabular-nums;
             letter-spacing: 0.04em;
         }
@@ -2469,29 +2472,32 @@
             min-height: 40px;
             padding: 0 18px;
             border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            color: #e2e8f0;
-            font-family: 'Inter', sans-serif;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(15, 23, 42, 0.58);
+            color: #f1f5f9;
+            font-family: inherit;
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             transition: background-color 0.18s ease, border-color 0.18s ease;
         }
         .pos-intro-skip-btn:hover {
-            background: rgba(30, 41, 59, 0.88);
-            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(30, 41, 59, 0.86);
+            border-color: rgba(255, 255, 255, 0.38);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #posStartupVideoSplash, .desktop-login-window {
+                transition-duration: 0.18s !important;
+            }
         }
         @media print {
             #posStartupVideoSplash { display: none !important; }
         }
     </style>
 </head>
-<body class="auth-locked">
+<body class="auth-locked intro-playing">
 
-    <!-- 3-SECOND COLLIDING SHOPPING TROLLEYS STARTUP VIDEO SPLASH -->
+    <!-- 3-SECOND COLLIDING SHOPPING TROLLEYS STARTUP SEQUENCE -->
     <div id="posStartupVideoSplash" role="dialog" aria-label="Poket Star EPOS Startup Video">
         <canvas id="posCollisionVideoCanvas"></canvas>
         <button type="button" class="pos-intro-skip-btn" id="posIntroSkipBtn" onclick="window.dismissTrolleyCollisionIntro && window.dismissTrolleyCollisionIntro()">Skip Intro</button>
@@ -2500,7 +2506,7 @@
                 <div class="pos-intro-progress-fill" id="posIntroProgressFill"></div>
             </div>
             <div class="pos-intro-meta-row">
-                <span>POKET STAR EPOS</span>
+                <span>Poket Star EPOS · Initializing Terminal</span>
                 <span id="posIntroTimerLabel">0.0s / 3.0s</span>
             </div>
         </div>
@@ -2511,13 +2517,10 @@
             const canvas = document.getElementById('posCollisionVideoCanvas');
             const fillEl = document.getElementById('posIntroProgressFill');
             const timerEl = document.getElementById('posIntroTimerLabel');
-            if (!splash || !canvas) return;
-
-            const DURATION_MS = 3000;
-            const IMPACT_TIME = 1.06; // seconds
-            let rafId = null;
-            let finishTimer = null;
-            let fadeTimer = null;
+            if (!splash || !canvas) {
+                document.body.classList.remove('intro-playing');
+                return;
+            }
 
             if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
                 CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
@@ -2540,13 +2543,45 @@
                 window.location.search.includes('shelf=1');
 
             const alreadyUnlocked = Boolean(sessionStorage.getItem('pos_authenticated_session'));
+            const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (!isStandalone && alreadyUnlocked) {
                 splash.classList.add('hidden');
+                document.body.classList.remove('intro-playing');
+                window.__posIntroActive = false;
                 return;
             }
 
-            // Warm up backend silently while the 3s video plays
+            window.__posIntroActive = true;
+            const DURATION_MS = prefersReducedMotion ? 1100 : 3000;
+            const IMPACT_TIME = prefersReducedMotion ? 0.35 : 0.96;
+            const FADE_START_MS = DURATION_MS - 520;
+
+            let rafId = null;
+            let fadeTimer = null;
+            let finishTimer = null;
+            let introSettled = false;
+
+            // Warm up local/cloud backend silently without blocking render
             try { fetch('/health', { cache: 'no-store' }).catch(() => {}); } catch (e) {}
+
+            // Load real supermarket interior backdrop so intro & login share the same environment seamlessly
+            const aisleBgImg = new Image();
+            let aisleBgLoaded = false;
+            aisleBgImg.onload = () => {
+                aisleBgLoaded = true;
+                rebuildBgCache();
+            };
+            aisleBgImg.src = '/src/assets/images/supermarket_empty_interior_1796910693064.jpg';
+
+            function notifyIntroSettled() {
+                if (introSettled) return;
+                introSettled = true;
+                window.__posIntroActive = false;
+                document.body.classList.remove('intro-playing');
+                try {
+                    window.dispatchEvent(new CustomEvent('pos:intro-settled'));
+                } catch (e) {}
+            }
 
             function playTrolleyImpactSound() {
                 try {
@@ -2558,13 +2593,12 @@
                     }
                     const now = ctx.currentTime;
 
-                    // Realistic bumper thud + steel wire metallic resonance
                     const thud = ctx.createOscillator();
                     const thudGain = ctx.createGain();
                     thud.type = 'sine';
-                    thud.frequency.setValueAtTime(125, now);
-                    thud.frequency.exponentialRampToValueAtTime(42, now + 0.16);
-                    thudGain.gain.setValueAtTime(0.15, now);
+                    thud.frequency.setValueAtTime(118, now);
+                    thud.frequency.exponentialRampToValueAtTime(40, now + 0.16);
+                    thudGain.gain.setValueAtTime(0.14, now);
                     thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
                     thud.connect(thudGain).connect(ctx.destination);
                     thud.start(now);
@@ -2573,15 +2607,14 @@
                     const clink = ctx.createOscillator();
                     const clinkGain = ctx.createGain();
                     clink.type = 'triangle';
-                    clink.frequency.setValueAtTime(1480, now);
-                    clink.frequency.exponentialRampToValueAtTime(920, now + 0.14);
-                    clinkGain.gain.setValueAtTime(0.045, now);
+                    clink.frequency.setValueAtTime(1420, now);
+                    clink.frequency.exponentialRampToValueAtTime(860, now + 0.14);
+                    clinkGain.gain.setValueAtTime(0.04, now);
                     clinkGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
                     clink.connect(clinkGain).connect(ctx.destination);
                     clink.start(now);
                     clink.stop(now + 0.2);
 
-                    // Clean two-note retail startup chime
                     [587.33, 880].forEach((freq, idx) => {
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
@@ -2589,141 +2622,90 @@
                         const start = now + 0.06 + idx * 0.09;
                         osc.frequency.setValueAtTime(freq, start);
                         gain.gain.setValueAtTime(0.001, start);
-                        gain.gain.linearRampToValueAtTime(0.055, start + 0.02);
+                        gain.gain.linearRampToValueAtTime(0.05, start + 0.02);
                         gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.45);
                         osc.connect(gain).connect(ctx.destination);
                         osc.start(start);
                         osc.stop(start + 0.48);
                     });
-                    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 950);
+                    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 900);
                 } catch (e) {}
             }
 
-            function drawCasterWheel(ctx, cx, cy, radius, angle, isFar) {
-                ctx.save();
-                // Swivel caster metal fork
-                ctx.strokeStyle = isFar ? '#475569' : '#94a3b8';
-                ctx.lineWidth = isFar ? 3.5 : 4.5;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(cx - 3, cy - radius - 10);
-                ctx.lineTo(cx, cy);
-                ctx.stroke();
+            // Pre-rendered Offscreen Sprites (zero per-frame gradient or wireframe allocations)
+            const SPRITE_SCALE = 2;
 
-                // Fork hood cap
-                ctx.fillStyle = isFar ? '#64748b' : '#cbd5e1';
-                ctx.beginPath();
-                ctx.arc(cx - 2, cy - radius - 8, 4.5, 0, Math.PI * 2);
-                ctx.fill();
+            function makeOffscreen(w, h) {
+                const c = document.createElement('canvas');
+                c.width = w * SPRITE_SCALE;
+                c.height = h * SPRITE_SCALE;
+                const g = c.getContext('2d');
+                g.scale(SPRITE_SCALE, SPRITE_SCALE);
+                return { canvas: c, ctx: g, w, h };
+            }
 
-                // Outer rubber tire
-                ctx.translate(cx, cy);
-                ctx.rotate(angle);
-                ctx.fillStyle = isFar ? '#0f172a' : '#1e293b';
-                ctx.beginPath();
-                ctx.arc(0, 0, radius, 0, Math.PI * 2);
-                ctx.fill();
+            function buildWheelSprite(radius, isFar) {
+                const pad = 6;
+                const size = (radius + pad) * 2;
+                const spr = makeOffscreen(size, size);
+                const g = spr.ctx;
+                g.translate(size / 2, size / 2);
 
-                ctx.strokeStyle = isFar ? '#334155' : '#475569';
-                ctx.lineWidth = 1.8;
-                ctx.stroke();
+                g.fillStyle = isFar ? '#0f172a' : '#1e293b';
+                g.beginPath();
+                g.arc(0, 0, radius, 0, Math.PI * 2);
+                g.fill();
 
-                // Metallic hub & rotating spokes
-                ctx.fillStyle = isFar ? '#64748b' : '#cbd5e1';
-                ctx.beginPath();
-                ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
-                ctx.fill();
+                g.strokeStyle = isFar ? '#334155' : '#475569';
+                g.lineWidth = 1.8;
+                g.stroke();
 
-                ctx.strokeStyle = isFar ? '#1e293b' : '#334155';
-                ctx.lineWidth = 1.6;
+                g.fillStyle = isFar ? '#64748b' : '#cbd5e1';
+                g.beginPath();
+                g.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+                g.fill();
+
+                g.strokeStyle = isFar ? '#1e293b' : '#334155';
+                g.lineWidth = 1.6;
                 for (let i = 0; i < 5; i++) {
                     const a = (Math.PI * 2 * i) / 5;
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(Math.cos(a) * radius * 0.55, Math.sin(a) * radius * 0.55);
-                    ctx.stroke();
+                    g.beginPath();
+                    g.moveTo(0, 0);
+                    g.lineTo(Math.cos(a) * radius * 0.55, Math.sin(a) * radius * 0.55);
+                    g.stroke();
                 }
 
-                // Axle bolt
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath();
-                ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
+                g.fillStyle = '#0f172a';
+                g.beginPath();
+                g.arc(0, 0, 2.6, 0, Math.PI * 2);
+                g.fill();
+
+                return { canvas: spr.canvas, half: size / 2 };
             }
+
+            const farWheelSpr = buildWheelSprite(11.5, true);
+            const nearWheelSpr = buildWheelSprite(13, false);
 
             function traceBasketSilhouette(ctx, ox, oy) {
                 ctx.beginPath();
-                ctx.moveTo(-76 + ox, -138 + oy); // top rear corner
-                ctx.lineTo(86 + ox, -118 + oy);  // top sloped front nose
-                ctx.quadraticCurveTo(96 + ox, -116 + oy, 94 + ox, -104 + oy); // nose curve
-                ctx.lineTo(82 + ox, -66 + oy);   // front slope down
-                ctx.quadraticCurveTo(80 + ox, -58 + oy, 70 + ox, -58 + oy);  // front bottom corner
-                ctx.lineTo(-68 + ox, -58 + oy);  // bottom bed
+                ctx.moveTo(-76 + ox, -138 + oy);
+                ctx.lineTo(86 + ox, -118 + oy);
+                ctx.quadraticCurveTo(96 + ox, -116 + oy, 94 + ox, -104 + oy);
+                ctx.lineTo(82 + ox, -66 + oy);
+                ctx.quadraticCurveTo(80 + ox, -58 + oy, 70 + ox, -58 + oy);
+                ctx.lineTo(-68 + ox, -58 + oy);
                 ctx.quadraticCurveTo(-76 + ox, -58 + oy, -76 + ox, -68 + oy);
                 ctx.closePath();
             }
 
-            function drawShoppingTrolley(ctx, opts) {
-                const {
-                    x, floorY, scaleX, scaleY, tilt, facingRight,
-                    accentTop, accentMid, accentDark, wheelAngle, itemShift
-                } = opts;
-
-                const dir = facingRight ? 1 : -1;
-
-                ctx.save();
-                ctx.translate(x, floorY);
-                ctx.scale(dir * scaleX, scaleY);
-                // Pivot pitch around front wheel contact (+66, 0) for realistic rear-wheel lift on impact
-                ctx.translate(66, 0);
-                ctx.rotate(tilt);
-                ctx.translate(-66, 0);
-
-                // 1. Far-side wheels (subtle 3D perspective offset)
-                drawCasterWheel(ctx, -55, -15, 11.5, wheelAngle, true);
-                drawCasterWheel(ctx, 71, -15, 11.5, wheelAngle, true);
-
-                // 2. Far-side wire cage back wall (gives authentic open-mesh 3D depth)
-                ctx.save();
-                traceBasketSilhouette(ctx, 7, -5);
-                ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
-                ctx.lineWidth = 2.2;
-                ctx.stroke();
-                ctx.clip();
-                ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
-                ctx.lineWidth = 1.2;
-                for (let gx = -72; gx <= 92; gx += 16) {
-                    ctx.beginPath();
-                    ctx.moveTo(gx + 7, -144);
-                    ctx.lineTo(gx + 1, -54);
-                    ctx.stroke();
-                }
-                for (let gy = -126; gy <= -66; gy += 16) {
-                    ctx.beginPath();
-                    ctx.moveTo(-80, gy - 5);
-                    ctx.lineTo(100, gy + 7);
-                    ctx.stroke();
-                }
-                ctx.restore();
-
-                // 3. Lower chassis bottle tray & bulk pack
-                ctx.save();
-                ctx.fillStyle = '#e2e8f0';
-                ctx.beginPath();
-                ctx.roundRect(-24 + itemShift * 0.35, -52, 46, 20, 3);
-                ctx.fill();
-                ctx.fillStyle = accentMid;
-                ctx.fillRect(-24 + itemShift * 0.35, -45, 46, 6);
-                ctx.restore();
-
-                // 4. Realistic Groceries sitting INSIDE the wire-mesh cage
-                ctx.save();
-                ctx.translate(itemShift, 0);
+            function buildGroceriesSprite(accentMid) {
+                const spr = makeOffscreen(140, 120);
+                const ctx = spr.ctx;
+                ctx.translate(60, 115);
 
                 // Artisan baguette loaf leaning at front
                 ctx.save();
-                ctx.translate(48, -118);
+                ctx.translate(48, -64);
                 ctx.rotate(0.32);
                 const loafGrad = ctx.createLinearGradient(-12, -26, 12, 26);
                 loafGrad.addColorStop(0, '#fbbf24');
@@ -2733,7 +2715,7 @@
                 ctx.beginPath();
                 ctx.roundRect(-10, -28, 20, 56, 10);
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(255, 237, 213, 0.55)';
+                ctx.strokeStyle = 'rgba(255, 237, 213, 0.58)';
                 ctx.lineWidth = 1.5;
                 [-14, -4, 6].forEach((sy) => {
                     ctx.beginPath();
@@ -2745,7 +2727,7 @@
 
                 // Tall green glass bottle
                 ctx.save();
-                ctx.translate(18, -94);
+                ctx.translate(18, -40);
                 ctx.rotate(-0.08);
                 ctx.fillStyle = '#059669';
                 ctx.beginPath();
@@ -2759,9 +2741,9 @@
                 ctx.fillRect(-9, -10, 18, 18);
                 ctx.restore();
 
-                // Cereal / grocery box
+                // Grocery cereal carton
                 ctx.save();
-                ctx.translate(-8, -96);
+                ctx.translate(-8, -42);
                 ctx.rotate(-0.06);
                 const boxGrad = ctx.createLinearGradient(-16, -28, 16, 28);
                 boxGrad.addColorStop(0, '#f8fafc');
@@ -2776,7 +2758,7 @@
 
                 // Paper grocery bag with leafy greens
                 ctx.save();
-                ctx.translate(-34, -92);
+                ctx.translate(-34, -38);
                 ctx.fillStyle = '#22c55e';
                 ctx.beginPath();
                 ctx.arc(-4, -26, 9, 0, Math.PI * 2);
@@ -2791,418 +2773,625 @@
                 ctx.fill();
                 ctx.restore();
 
-                ctx.restore();
+                return { canvas: spr.canvas, ox: 60, oy: 115, w: spr.w, h: spr.h };
+            }
 
-                // 5. Child seat hinged backrest & colored plastic flap inside rear wall
-                ctx.fillStyle = accentDark;
-                ctx.beginPath();
-                ctx.roundRect(-72, -130, 28, 30, 3);
-                ctx.fill();
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(-72, -130, 28, 30);
+            function buildTrolleyLayerSprites(accentTop, accentMid, accentDark) {
+                const W = 250, H = 190, OX = 122, OY = 175;
+                const backSpr = makeOffscreen(W, H);
+                const frontSpr = makeOffscreen(W, H);
+                const bg = backSpr.ctx;
+                const fg = frontSpr.ctx;
 
-                // 6. Tubular Chrome Steel Undercarriage Frame
-                const steelGrad = ctx.createLinearGradient(0, -146, 0, -20);
+                // --- Back layer (far cage, far wheel forks, lower beverage pack) ---
+                bg.translate(OX, OY);
+                [-55, 71].forEach((cx) => {
+                    bg.strokeStyle = '#475569';
+                    bg.lineWidth = 3.5;
+                    bg.lineCap = 'round';
+                    bg.beginPath();
+                    bg.moveTo(cx - 3, -15 - 11.5 - 10);
+                    bg.lineTo(cx, -15);
+                    bg.stroke();
+                    bg.fillStyle = '#64748b';
+                    bg.beginPath();
+                    bg.arc(cx - 2, -15 - 11.5 - 8, 4.5, 0, Math.PI * 2);
+                    bg.fill();
+                });
+
+                bg.save();
+                traceBasketSilhouette(bg, 7, -5);
+                bg.strokeStyle = 'rgba(148, 163, 184, 0.36)';
+                bg.lineWidth = 2.2;
+                bg.stroke();
+                bg.clip();
+                bg.strokeStyle = 'rgba(100, 116, 139, 0.30)';
+                bg.lineWidth = 1.2;
+                for (let gx = -72; gx <= 92; gx += 16) {
+                    bg.beginPath();
+                    bg.moveTo(gx + 7, -144);
+                    bg.lineTo(gx + 1, -54);
+                    bg.stroke();
+                }
+                for (let gy = -126; gy <= -66; gy += 16) {
+                    bg.beginPath();
+                    bg.moveTo(-80, gy - 5);
+                    bg.lineTo(100, gy + 7);
+                    bg.stroke();
+                }
+                bg.restore();
+
+                bg.fillStyle = '#e2e8f0';
+                bg.beginPath();
+                bg.roundRect(-24, -52, 46, 20, 3);
+                bg.fill();
+                bg.fillStyle = accentMid;
+                bg.fillRect(-24, -45, 46, 6);
+
+                // --- Front layer (child seat, chrome chassis, near wire cage, molded bumpers, handle, near forks) ---
+                fg.translate(OX, OY);
+
+                fg.fillStyle = accentDark;
+                fg.beginPath();
+                fg.roundRect(-72, -130, 28, 30, 3);
+                fg.fill();
+                fg.strokeStyle = '#cbd5e1';
+                fg.lineWidth = 2;
+                fg.strokeRect(-72, -130, 28, 30);
+
+                const steelGrad = fg.createLinearGradient(0, -146, 0, -20);
                 steelGrad.addColorStop(0, '#f8fafc');
                 steelGrad.addColorStop(0.5, '#cbd5e1');
                 steelGrad.addColorStop(1, '#64748b');
 
-                ctx.strokeStyle = steelGrad;
-                ctx.lineWidth = 6.2;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
+                fg.strokeStyle = steelGrad;
+                fg.lineWidth = 6.2;
+                fg.lineCap = 'round';
+                fg.lineJoin = 'round';
+                fg.beginPath();
+                fg.moveTo(-64, -26);
+                fg.lineTo(66, -26);
+                fg.quadraticCurveTo(78, -26, 74, -40);
+                fg.lineTo(66, -58);
+                fg.moveTo(-64, -26);
+                fg.lineTo(-76, -64);
+                fg.lineTo(-76, -138);
+                fg.lineTo(-98, -145);
+                fg.stroke();
 
-                // Main lower chassis rail from rear caster -> front caster -> rear basket upright
-                ctx.beginPath();
-                ctx.moveTo(-64, -26);
-                ctx.lineTo(66, -26);
-                ctx.quadraticCurveTo(78, -26, 74, -40);
-                ctx.lineTo(66, -58);
-                ctx.moveTo(-64, -26);
-                ctx.lineTo(-76, -64);
-                ctx.lineTo(-76, -138);
-                ctx.lineTo(-98, -145); // swept-back push handle arm
-                ctx.stroke();
+                fg.strokeStyle = '#94a3b8';
+                fg.lineWidth = 2.6;
+                fg.beginPath();
+                fg.moveTo(-64, -32);
+                fg.lineTo(66, -32);
+                fg.stroke();
 
-                // Lower bottle tray wires
-                ctx.strokeStyle = '#94a3b8';
-                ctx.lineWidth = 2.6;
-                ctx.beginPath();
-                ctx.moveTo(-64, -32);
-                ctx.lineTo(66, -32);
-                ctx.stroke();
+                fg.save();
+                traceBasketSilhouette(fg, 0, 0);
+                fg.fillStyle = 'rgba(15, 23, 42, 0.12)';
+                fg.fill();
+                fg.clip();
 
-                // 7. Near-side Wire-Mesh Basket Lattice (clipped cleanly)
-                ctx.save();
-                traceBasketSilhouette(ctx, 0, 0);
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.10)';
-                ctx.fill();
-                ctx.clip();
-
-                // Vertical steel mesh ribs
-                ctx.strokeStyle = 'rgba(226, 232, 240, 0.84)';
-                ctx.lineWidth = 1.9;
+                fg.strokeStyle = 'rgba(226, 232, 240, 0.86)';
+                fg.lineWidth = 1.9;
                 for (let vx = -72; vx <= 88; vx += 14) {
-                    ctx.beginPath();
-                    ctx.moveTo(vx, -144);
-                    ctx.lineTo(vx - 5, -54);
-                    ctx.stroke();
+                    fg.beginPath();
+                    fg.moveTo(vx, -144);
+                    fg.lineTo(vx - 5, -54);
+                    fg.stroke();
                 }
-
-                // Horizontal tapered wire bands
-                ctx.strokeStyle = 'rgba(203, 213, 225, 0.88)';
-                ctx.lineWidth = 2.1;
+                fg.strokeStyle = 'rgba(203, 213, 225, 0.90)';
+                fg.lineWidth = 2.1;
                 for (let hy = -124; hy <= -64; hy += 14) {
-                    ctx.beginPath();
-                    ctx.moveTo(-80, hy);
-                    ctx.lineTo(98, hy + 12);
-                    ctx.stroke();
+                    fg.beginPath();
+                    fg.moveTo(-80, hy);
+                    fg.lineTo(98, hy + 12);
+                    fg.stroke();
                 }
-                ctx.restore();
+                fg.restore();
 
-                // Outer heavy-gauge chrome basket perimeter frame
-                traceBasketSilhouette(ctx, 0, 0);
-                ctx.strokeStyle = steelGrad;
-                ctx.lineWidth = 4.5;
-                ctx.stroke();
+                traceBasketSilhouette(fg, 0, 0);
+                fg.strokeStyle = steelGrad;
+                fg.lineWidth = 4.5;
+                fg.stroke();
 
-                // Top specular rim highlight
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(-74, -139);
-                ctx.lineTo(86, -119);
-                ctx.stroke();
+                fg.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+                fg.lineWidth = 1.4;
+                fg.beginPath();
+                fg.moveTo(-74, -139);
+                fg.lineTo(86, -119);
+                fg.stroke();
 
-                // 8. Molded Rubber/Polymer Corner Bumpers (Front nose + Rear corner)
-                const bumperGrad = ctx.createLinearGradient(0, -124, 0, -56);
+                const bumperGrad = fg.createLinearGradient(0, -124, 0, -56);
                 bumperGrad.addColorStop(0, accentTop);
                 bumperGrad.addColorStop(0.55, accentMid);
                 bumperGrad.addColorStop(1, accentDark);
-                ctx.fillStyle = bumperGrad;
+                fg.fillStyle = bumperGrad;
 
-                // Top front nose bumper
-                ctx.beginPath();
-                ctx.roundRect(82, -122, 16, 20, 6);
-                ctx.fill();
-                // Lower front nose bumper
-                ctx.beginPath();
-                ctx.roundRect(72, -68, 16, 15, 5);
-                ctx.fill();
-                // Rear top bumper cap
-                ctx.beginPath();
-                ctx.roundRect(-82, -142, 13, 16, 4);
-                ctx.fill();
+                fg.beginPath(); fg.roundRect(82, -122, 16, 20, 6); fg.fill();
+                fg.beginPath(); fg.roundRect(72, -68, 16, 15, 5); fg.fill();
+                fg.beginPath(); fg.roundRect(-82, -142, 13, 16, 4); fg.fill();
 
-                // 9. Ergonomic Branded Push Handle Grip
-                const gripGrad = ctx.createLinearGradient(0, -153, 0, -137);
+                const gripGrad = fg.createLinearGradient(0, -153, 0, -137);
                 gripGrad.addColorStop(0, accentTop);
                 gripGrad.addColorStop(0.6, accentMid);
                 gripGrad.addColorStop(1, accentDark);
-                ctx.fillStyle = gripGrad;
-                ctx.beginPath();
-                ctx.roundRect(-108, -151, 22, 13, 6);
-                ctx.fill();
+                fg.fillStyle = gripGrad;
+                fg.beginPath(); fg.roundRect(-108, -151, 22, 13, 6); fg.fill();
 
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(-104, -148);
-                ctx.lineTo(-90, -148);
-                ctx.stroke();
+                fg.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+                fg.lineWidth = 1.4;
+                fg.beginPath(); fg.moveTo(-104, -148); fg.lineTo(-90, -148); fg.stroke();
 
-                // Coin-lock housing cap
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath();
-                ctx.roundRect(-92, -150, 7, 11, 2);
-                ctx.fill();
+                fg.fillStyle = '#0f172a';
+                fg.beginPath(); fg.roundRect(-92, -150, 7, 11, 2); fg.fill();
 
-                // 10. Near-side Swivel Caster Wheels (exact contact on floor y=0)
-                drawCasterWheel(ctx, -62, -13, 13, wheelAngle, false);
-                drawCasterWheel(ctx, 66, -13, 13, wheelAngle, false);
+                [-62, 66].forEach((cx) => {
+                    fg.strokeStyle = '#94a3b8';
+                    fg.lineWidth = 4.5;
+                    fg.lineCap = 'round';
+                    fg.beginPath();
+                    fg.moveTo(cx - 3, -13 - 13 - 10);
+                    fg.lineTo(cx, -13);
+                    fg.stroke();
+                    fg.fillStyle = '#cbd5e1';
+                    fg.beginPath();
+                    fg.arc(cx - 2, -13 - 13 - 8, 4.5, 0, Math.PI * 2);
+                    fg.fill();
+                });
+
+                return {
+                    back: backSpr.canvas,
+                    front: frontSpr.canvas,
+                    groceries: buildGroceriesSprite(accentMid),
+                    ox: OX,
+                    oy: OY,
+                    w: W,
+                    h: H
+                };
+            }
+
+            const redTrolley = buildTrolleyLayerSprites('#f87171', '#dc2626', '#991b1b');
+            const blueTrolley = buildTrolleyLayerSprites('#60a5fa', '#2563eb', '#1e3a8a');
+
+            // Cached Supermarket Aisle Backdrop Canvas
+            let bgCache = null;
+            let viewW = window.innerWidth;
+            let viewH = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            function rebuildBgCache() {
+                viewW = window.innerWidth;
+                viewH = window.innerHeight;
+                if (!bgCache) bgCache = document.createElement('canvas');
+                bgCache.width = Math.max(1, Math.floor(viewW * dpr));
+                bgCache.height = Math.max(1, Math.floor(viewH * dpr));
+                const g = bgCache.getContext('2d');
+                if (!g) return;
+                g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                // Base dark studio tint
+                g.fillStyle = '#090c14';
+                g.fillRect(0, 0, viewW, viewH);
+
+                // Draw actual supermarket interior photograph seamlessly graded behind the aisle
+                if (aisleBgLoaded && aisleBgImg.naturalWidth > 0) {
+                    const imgAspect = aisleBgImg.naturalWidth / aisleBgImg.naturalHeight;
+                    const viewAspect = viewW / viewH;
+                    let drawW = viewW, drawH = viewH, dx = 0, dy = 0;
+                    if (viewAspect > imgAspect) {
+                        drawH = viewW / imgAspect;
+                        dy = (viewH - drawH) * 0.5;
+                    } else {
+                        drawW = viewH * imgAspect;
+                        dx = (viewW - drawW) * 0.5;
+                    }
+                    g.save();
+                    g.globalAlpha = 0.34;
+                    g.drawImage(aisleBgImg, dx, dy, drawW, drawH);
+                    g.restore();
+                }
+
+                // Atmospheric supermarket aisle vignette scrim for foreground legibility
+                const scrim = g.createRadialGradient(viewW * 0.5, viewH * 0.45, viewW * 0.08, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.72);
+                scrim.addColorStop(0, 'rgba(13, 18, 30, 0.48)');
+                scrim.addColorStop(0.6, 'rgba(10, 14, 23, 0.76)');
+                scrim.addColorStop(1, 'rgba(6, 8, 14, 0.94)');
+                g.fillStyle = scrim;
+                g.fillRect(0, 0, viewW, viewH);
+
+                // Overhead retail aisle light ceiling glow
+                const ceilGrad = g.createLinearGradient(0, 0, 0, viewH * 0.32);
+                ceilGrad.addColorStop(0, 'rgba(226, 232, 240, 0.08)');
+                ceilGrad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+                g.fillStyle = ceilGrad;
+                g.fillRect(0, 0, viewW, viewH * 0.32);
+
+                // Polished terrazzo floor plane + perspective tile grid
+                const responsiveScale = Math.max(0.58, Math.min(1.16, Math.min(viewW, viewH) / 600));
+                const floorY = viewH / 2 + 44 * responsiveScale;
+                const floorSurface = g.createLinearGradient(0, floorY, 0, viewH);
+                floorSurface.addColorStop(0, 'rgba(15, 23, 42, 0.62)');
+                floorSurface.addColorStop(0.35, 'rgba(9, 13, 22, 0.86)');
+                floorSurface.addColorStop(1, 'rgba(5, 7, 12, 0.96)');
+                g.fillStyle = floorSurface;
+                g.fillRect(0, floorY, viewW, viewH - floorY);
+
+                g.strokeStyle = 'rgba(226, 232, 240, 0.16)';
+                g.lineWidth = 1;
+                g.beginPath();
+                g.moveTo(0, floorY);
+                g.lineTo(viewW, floorY);
+                g.stroke();
+
+                const cx = viewW / 2;
+                g.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+                for (let i = -6; i <= 6; i++) {
+                    g.beginPath();
+                    g.moveTo(cx + i * 95 * responsiveScale, floorY);
+                    g.lineTo(cx + i * 240 * responsiveScale, viewH);
+                    g.stroke();
+                }
+            }
+
+            function drawSpriteTrolley(ctx, spr, opts) {
+                const { x, floorY, scaleX, scaleY, tilt, facingRight, wheelAngle, itemShift, itemPitch } = opts;
+                const dir = facingRight ? 1 : -1;
+
+                // Subtle glossy floor reflection (fast flipped blit)
+                ctx.save();
+                ctx.translate(x, floorY + 2);
+                ctx.scale(dir * scaleX, -scaleY * 0.24);
+                ctx.globalAlpha = 0.16;
+                ctx.drawImage(spr.front, -spr.ox, -spr.oy, spr.w, spr.h);
+                ctx.restore();
+
+                // Main trolley body
+                ctx.save();
+                ctx.translate(x, floorY);
+                ctx.scale(dir * scaleX, scaleY);
+                ctx.translate(66, 0);
+                ctx.rotate(tilt);
+                ctx.translate(-66, 0);
+
+                // Far wheels
+                ctx.save();
+                ctx.translate(-55, -15);
+                ctx.rotate(wheelAngle);
+                ctx.drawImage(farWheelSpr.canvas, -farWheelSpr.half, -farWheelSpr.half, farWheelSpr.half * 2, farWheelSpr.half * 2);
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(71, -15);
+                ctx.rotate(wheelAngle);
+                ctx.drawImage(farWheelSpr.canvas, -farWheelSpr.half, -farWheelSpr.half, farWheelSpr.half * 2, farWheelSpr.half * 2);
+                ctx.restore();
+
+                // Back mesh & lower pack
+                ctx.drawImage(spr.back, -spr.ox, -spr.oy, spr.w, spr.h);
+
+                // Dynamic grocery inertia layer inside basket
+                ctx.save();
+                ctx.translate(itemShift, -54);
+                ctx.rotate(itemPitch);
+                ctx.drawImage(spr.groceries.canvas, -spr.groceries.ox, -spr.groceries.oy, spr.groceries.w, spr.groceries.h);
+                ctx.restore();
+
+                // Front chrome frame, near mesh, bumpers & handle
+                ctx.drawImage(spr.front, -spr.ox, -spr.oy, spr.w, spr.h);
+
+                // Near swivel wheels
+                ctx.save();
+                ctx.translate(-62, -13);
+                ctx.rotate(wheelAngle);
+                ctx.drawImage(nearWheelSpr.canvas, -nearWheelSpr.half, -nearWheelSpr.half, nearWheelSpr.half * 2, nearWheelSpr.half * 2);
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(66, -13);
+                ctx.rotate(wheelAngle);
+                ctx.drawImage(nearWheelSpr.canvas, -nearWheelSpr.half, -nearWheelSpr.half, nearWheelSpr.half * 2, nearWheelSpr.half * 2);
+                ctx.restore();
 
                 ctx.restore();
             }
 
             function startAnimation() {
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                let width = window.innerWidth;
-                let height = window.innerHeight;
-                const resize = () => {
-                    width = window.innerWidth;
-                    height = window.innerHeight;
-                    canvas.width = Math.floor(width * dpr);
-                    canvas.height = Math.floor(height * dpr);
-                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                };
-                const ctx = canvas.getContext('2d');
+                const ctx = canvas.getContext('2d', { alpha: false });
                 if (!ctx) {
                     window.dismissTrolleyCollisionIntro();
                     return;
                 }
-                resize();
-                window.addEventListener('resize', resize);
 
-                const particles = [];
-                let impactTriggered = false;
-                const startTs = performance.now();
+                let resizeHandler = null;
+                const resize = () => {
+                    viewW = window.innerWidth;
+                    viewH = window.innerHeight;
+                    canvas.width = Math.max(1, Math.floor(viewW * dpr));
+                    canvas.height = Math.max(1, Math.floor(viewH * dpr));
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    rebuildBgCache();
+                };
+                resize();
+                // Paint initial aisle frame immediately so first paint is never blank
+                if (bgCache) {
+                    ctx.drawImage(bgCache, 0, 0, viewW, viewH);
+                }
+                resizeHandler = resize;
+                window.addEventListener('resize', resizeHandler, { passive: true });
+
+                // Fixed particle pool (avoids array allocation/GC during animation)
+                const POOL_SIZE = 28;
+                const pX = new Float32Array(POOL_SIZE);
+                const pY = new Float32Array(POOL_SIZE);
+                const pVx = new Float32Array(POOL_SIZE);
+                const pVy = new Float32Array(POOL_SIZE);
+                const pSize = new Float32Array(POOL_SIZE);
+                const pAlpha = new Float32Array(POOL_SIZE);
+                const pColorIdx = new Uint8Array(POOL_SIZE);
+                const pColors = ['#fbbf24', '#ffffff', '#f87171', '#60a5fa'];
+                let activeParticles = 0;
 
                 const spawnImpactParticles = (cx, cy) => {
-                    const colors = ['#fbbf24', '#ffffff', '#ef4444', '#3b82f6', '#e2e8f0'];
-                    for (let i = 0; i < 36; i++) {
-                        const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.25;
-                        const speed = 190 + Math.random() * 440;
-                        particles.push({
-                            x: cx,
-                            y: cy,
-                            vx: Math.cos(angle) * speed,
-                            vy: Math.sin(angle) * speed - 70,
-                            size: 2.2 + Math.random() * 4,
-                            color: colors[i % colors.length],
-                            alpha: 1
-                        });
+                    if (prefersReducedMotion) return;
+                    activeParticles = POOL_SIZE;
+                    for (let i = 0; i < POOL_SIZE; i++) {
+                        const angle = (Math.PI * 2 * i) / POOL_SIZE + (Math.random() - 0.5) * 0.25;
+                        const speed = 180 + Math.random() * 420;
+                        pX[i] = cx;
+                        pY[i] = cy;
+                        pVx[i] = Math.cos(angle) * speed;
+                        pVy[i] = Math.sin(angle) * speed - 65;
+                        pSize[i] = 2.0 + Math.random() * 3.4;
+                        pAlpha[i] = 1;
+                        pColorIdx[i] = i % pColors.length;
                     }
                 };
 
-                let lastFrameTs = startTs;
+                let impactTriggered = false;
+                let lastTimerText = '';
+                let startTs = null;
+                let lastFrameTs = null;
 
                 function frame(now) {
+                    if (startTs === null) {
+                        startTs = now;
+                        lastFrameTs = now;
+                    }
                     const elapsedMs = Math.min(now - startTs, DURATION_MS);
-                    const dt = Math.min((now - lastFrameTs) / 1000, 0.05);
+                    const dt = Math.min(Math.max((now - lastFrameTs) / 1000, 0.001), 0.04);
                     lastFrameTs = now;
                     const t = elapsedMs / 1000;
                     const progress = elapsedMs / DURATION_MS;
 
-                    if (fillEl) fillEl.style.width = `${(progress * 100).toFixed(1)}%`;
-                    if (timerEl) timerEl.textContent = `${t.toFixed(1)}s / 3.0s`;
+                    // GPU-only HUD progress bar + throttled label update (zero layout thrash)
+                    if (fillEl) fillEl.style.transform = `scaleX(${progress.toFixed(4)})`;
+                    if (timerEl) {
+                        const nextText = `${t.toFixed(1)}s / ${(DURATION_MS / 1000).toFixed(1)}s`;
+                        if (nextText !== lastTimerText) {
+                            lastTimerText = nextText;
+                            timerEl.textContent = nextText;
+                        }
+                    }
 
-                    const cx = width / 2;
-                    const cy = height / 2;
-                    const responsiveScale = Math.max(0.58, Math.min(1.16, Math.min(width, height) / 600));
+                    const cx = viewW / 2;
+                    const cy = viewH / 2;
+                    const responsiveScale = Math.max(0.58, Math.min(1.16, Math.min(viewW, viewH) / 600));
                     const floorY = cy + 44 * responsiveScale;
                     const impactY = floorY - 94 * responsiveScale;
 
-                    // Trigger bumper collision effects once at t >= IMPACT_TIME
                     if (t >= IMPACT_TIME && !impactTriggered) {
                         impactTriggered = true;
                         spawnImpactParticles(cx, impactY);
                         playTrolleyImpactSound();
                     }
 
-                    // Camera micro-shake on heavy trolley impact
                     let shakeX = 0;
                     let shakeY = 0;
-                    if (t >= IMPACT_TIME && t < IMPACT_TIME + 0.36) {
-                        const shakeAmt = 9.5 * Math.exp(-(t - IMPACT_TIME) * 11.5);
-                        shakeX = Math.sin((t - IMPACT_TIME) * 95) * shakeAmt;
-                        shakeY = Math.cos((t - IMPACT_TIME) * 80) * shakeAmt * 0.55;
+                    if (!prefersReducedMotion && t >= IMPACT_TIME && t < IMPACT_TIME + 0.34) {
+                        const shakeAmt = 7.5 * Math.exp(-(t - IMPACT_TIME) * 12);
+                        shakeX = Math.sin((t - IMPACT_TIME) * 90) * shakeAmt;
+                        shakeY = Math.cos((t - IMPACT_TIME) * 75) * shakeAmt * 0.5;
                     }
 
-                    ctx.clearRect(0, 0, width, height);
+                    // Blit pre-rendered supermarket aisle backdrop
+                    if (bgCache) {
+                        ctx.drawImage(bgCache, 0, 0, viewW, viewH);
+                    } else {
+                        ctx.fillStyle = '#090c14';
+                        ctx.fillRect(0, 0, viewW, viewH);
+                    }
+
                     ctx.save();
                     ctx.translate(shakeX, shakeY);
 
-                    // Supermarket polished aisle floor plane & reflection glow
-                    const floorGrad = ctx.createRadialGradient(cx, floorY, 10, cx, floorY, Math.max(width, 640) * 0.48);
-                    floorGrad.addColorStop(0, t >= IMPACT_TIME ? 'rgba(251, 191, 36, 0.15)' : 'rgba(59, 130, 246, 0.10)');
-                    floorGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                    ctx.fillStyle = floorGrad;
-                    ctx.fillRect(0, floorY - 40, width, 260);
-
-                    // Perspective tile lines on glossy supermarket floor
-                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(0, floorY);
-                    ctx.lineTo(width, floorY);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
-                    for (let i = -5; i <= 5; i++) {
-                        ctx.beginPath();
-                        ctx.moveTo(cx + i * 95 * responsiveScale, floorY);
-                        ctx.lineTo(cx + i * 210 * responsiveScale, floorY + 130);
-                        ctx.stroke();
+                    // Subtle aisle floor bloom at center
+                    if (t >= IMPACT_TIME) {
+                        const bloomAlpha = Math.max(0, 0.18 * Math.exp(-(t - IMPACT_TIME) * 1.4));
+                        if (bloomAlpha > 0.01) {
+                            ctx.fillStyle = `rgba(251, 191, 36, ${bloomAlpha.toFixed(3)})`;
+                            ctx.beginPath();
+                            ctx.ellipse(cx, floorY + 4, 210 * responsiveScale, 26 * responsiveScale, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
                     }
 
-                    // Trolley trajectory: nose bumper tip is at local x = +98
+                    // Smooth continuous physics trajectory
                     const noseTouchOffset = 98 * responsiveScale;
-                    const startDist = Math.max(width * 0.55, 440);
+                    const startDist = Math.max(viewW * 0.52, 420);
                     let offsetFromCenter = noseTouchOffset;
                     let tilt = 0;
                     let scaleX = 1;
                     let scaleY = 1;
                     let itemShift = 0;
+                    let itemPitch = 0;
                     let travelDist = 0;
 
                     if (t < IMPACT_TIME) {
                         const p = t / IMPACT_TIME;
-                        const easeIn = Math.pow(p, 2.15);
-                        offsetFromCenter = noseTouchOffset + startDist * (1 - easeIn);
-                        travelDist = startDist * easeIn;
-                        tilt = -0.015 * p; // slight nose-down drive angle
-                        itemShift = -7 * p;
+                        // Smooth cubic momentum glide (fast steady approach without harsh start stall)
+                        const ease = 0.35 * p + 0.65 * (p * p);
+                        offsetFromCenter = noseTouchOffset + startDist * (1 - ease);
+                        travelDist = startDist * ease;
+                        tilt = -0.014 * p;
+                        itemShift = -5 * p;
+                        itemPitch = -0.03 * p;
                     } else {
                         const post = t - IMPACT_TIME;
-                        // Rebound slightly and settle cleanly bumper-near-bumper
-                        const bounce = Math.sin(Math.min(post * 8.5, Math.PI)) * 34 * Math.exp(-post * 3.6);
-                        const settleShift = 10 * (1 - Math.exp(-post * 4.5));
+                        const bounce = Math.sin(Math.min(post * 8.2, Math.PI)) * 30 * Math.exp(-post * 3.8);
+                        const settleShift = 9 * (1 - Math.exp(-post * 4.8));
                         offsetFromCenter = noseTouchOffset + bounce + settleShift;
                         travelDist = startDist - (bounce + settleShift);
 
-                        // Realistic rear-wheel lift & suspension compression on collision
-                        const liftEnv = Math.exp(-post * 7.5);
-                        const rearLift = Math.max(0, Math.sin(Math.min(post * 13, Math.PI))) * 0.085 * liftEnv;
-                        const rockBack = -Math.sin(post * 18) * 0.025 * Math.exp(-post * 9);
+                        const liftEnv = Math.exp(-post * 7.2);
+                        const rearLift = Math.max(0, Math.sin(Math.min(post * 12.5, Math.PI))) * 0.078 * liftEnv;
+                        const rockBack = -Math.sin(post * 16) * 0.02 * Math.exp(-post * 8.5);
                         tilt = rearLift + rockBack;
 
-                        const squashEnv = Math.exp(-post * 9) * Math.cos(post * 22);
-                        scaleX = 1 - 0.045 * squashEnv;
-                        scaleY = 1 + 0.04 * squashEnv;
-                        itemShift = 9 * Math.exp(-post * 5.2) * Math.cos(post * 12);
+                        const squashEnv = Math.exp(-post * 9) * Math.cos(post * 20);
+                        scaleX = 1 - 0.04 * squashEnv;
+                        scaleY = 1 + 0.036 * squashEnv;
+                        itemShift = 8.5 * Math.exp(-post * 4.8) * Math.cos(post * 11);
+                        itemPitch = 0.09 * Math.exp(-post * 4.5) * Math.cos(post * 10);
                     }
 
                     const wheelAngle = travelDist / (13 * responsiveScale);
                     const leftX = cx - offsetFromCenter;
                     const rightX = cx + offsetFromCenter;
 
-                    // Speed air trails during approach
-                    if (t < IMPACT_TIME) {
-                        const streakAlpha = 0.14 + 0.34 * (t / IMPACT_TIME);
-                        for (let s = 0; s < 4; s++) {
-                            const sy = floorY - 125 * responsiveScale + s * 24 * responsiveScale;
-                            const len = (56 + s * 20) * responsiveScale;
-                            ctx.strokeStyle = `rgba(248, 113, 113, ${streakAlpha})`;
-                            ctx.lineWidth = 2;
-                            ctx.beginPath();
+                    // Subtle aerodynamic speed lines on approach
+                    if (t < IMPACT_TIME && !prefersReducedMotion) {
+                        const streakAlpha = (0.12 + 0.28 * (t / IMPACT_TIME)).toFixed(3);
+                        ctx.lineWidth = 1.8;
+                        ctx.strokeStyle = `rgba(248, 113, 113, ${streakAlpha})`;
+                        ctx.beginPath();
+                        for (let s = 0; s < 3; s++) {
+                            const sy = floorY - 122 * responsiveScale + s * 26 * responsiveScale;
+                            const len = (50 + s * 18) * responsiveScale;
                             ctx.moveTo(leftX - 114 * responsiveScale, sy);
                             ctx.lineTo(leftX - 114 * responsiveScale - len, sy);
-                            ctx.stroke();
+                        }
+                        ctx.stroke();
 
-                            ctx.strokeStyle = `rgba(96, 165, 250, ${streakAlpha})`;
-                            ctx.beginPath();
+                        ctx.strokeStyle = `rgba(96, 165, 250, ${streakAlpha})`;
+                        ctx.beginPath();
+                        for (let s = 0; s < 3; s++) {
+                            const sy = floorY - 122 * responsiveScale + s * 26 * responsiveScale;
+                            const len = (50 + s * 18) * responsiveScale;
                             ctx.moveTo(rightX + 114 * responsiveScale, sy);
                             ctx.lineTo(rightX + 114 * responsiveScale + len, sy);
-                            ctx.stroke();
                         }
+                        ctx.stroke();
                     }
 
                     // Dynamic floor contact shadows under trolleys
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
                     ctx.beginPath();
                     ctx.ellipse(leftX, floorY + 2, 92 * responsiveScale, 8 * responsiveScale, 0, 0, Math.PI * 2);
                     ctx.ellipse(rightX, floorY + 2, 92 * responsiveScale, 8 * responsiveScale, 0, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Left Crimson Red Shopping Trolley (rolling right)
-                    drawShoppingTrolley(ctx, {
+                    // Blit both pre-rendered photorealistic trolleys
+                    drawSpriteTrolley(ctx, redTrolley, {
                         x: leftX,
-                        floorY: floorY,
+                        floorY,
                         scaleX: responsiveScale * scaleX,
                         scaleY: responsiveScale * scaleY,
-                        tilt: tilt,
+                        tilt,
                         facingRight: true,
-                        accentTop: '#f87171',
-                        accentMid: '#dc2626',
-                        accentDark: '#991b1b',
-                        wheelAngle: wheelAngle,
-                        itemShift: itemShift
+                        wheelAngle,
+                        itemShift,
+                        itemPitch
                     });
 
-                    // Right Cobalt Blue Shopping Trolley (rolling left)
-                    drawShoppingTrolley(ctx, {
+                    drawSpriteTrolley(ctx, blueTrolley, {
                         x: rightX,
-                        floorY: floorY,
+                        floorY,
                         scaleX: responsiveScale * scaleX,
                         scaleY: responsiveScale * scaleY,
-                        tilt: tilt,
+                        tilt,
                         facingRight: false,
-                        accentTop: '#60a5fa',
-                        accentMid: '#2563eb',
-                        accentDark: '#1e3a8a',
-                        wheelAngle: wheelAngle,
-                        itemShift: itemShift
+                        wheelAngle,
+                        itemShift,
+                        itemPitch
                     });
 
-                    // Collision Flash & Expanding Shockwave Rings at Bumper Impact Point
+                    // Impact shockwave rings + spark pool
                     if (t >= IMPACT_TIME) {
                         const post = t - IMPACT_TIME;
-                        if (post < 0.34) {
-                            const flashAlpha = (1 - post / 0.34) * 0.78;
-                            const flashGrad = ctx.createRadialGradient(cx, impactY, 2, cx, impactY, 150 * responsiveScale);
-                            flashGrad.addColorStop(0, `rgba(255, 255, 255, ${flashAlpha})`);
-                            flashGrad.addColorStop(0.4, `rgba(251, 191, 36, ${flashAlpha * 0.68})`);
-                            flashGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-                            ctx.fillStyle = flashGrad;
+                        if (post < 0.28) {
+                            const flashAlpha = ((1 - post / 0.28) * 0.65).toFixed(3);
+                            ctx.fillStyle = `rgba(255, 248, 220, ${flashAlpha})`;
                             ctx.beginPath();
-                            ctx.arc(cx, impactY, 150 * responsiveScale, 0, Math.PI * 2);
+                            ctx.arc(cx, impactY, 44 * responsiveScale * (1 - post * 1.5), 0, Math.PI * 2);
                             ctx.fill();
                         }
 
-                        [
-                            { delay: 0, color: '255, 255, 255', maxR: 230, dur: 0.55 },
-                            { delay: 0.05, color: '251, 191, 36', maxR: 280, dur: 0.7 },
-                            { delay: 0.1, color: '59, 130, 246', maxR: 320, dur: 0.85 }
-                        ].forEach((ring) => {
-                            const rp = (post - ring.delay) / ring.dur;
-                            if (rp > 0 && rp < 1) {
+                        if (!prefersReducedMotion) {
+                            const ringDur = 0.6;
+                            const rp = post / ringDur;
+                            if (rp < 1) {
                                 const easedR = 1 - Math.pow(1 - rp, 3);
-                                ctx.strokeStyle = `rgba(${ring.color}, ${(1 - rp) * 0.75})`;
-                                ctx.lineWidth = Math.max(1, 3.5 * (1 - rp));
+                                ctx.strokeStyle = `rgba(251, 191, 36, ${((1 - rp) * 0.72).toFixed(3)})`;
+                                ctx.lineWidth = Math.max(1, 3 * (1 - rp));
                                 ctx.beginPath();
-                                ctx.arc(cx, impactY, easedR * ring.maxR * responsiveScale, 0, Math.PI * 2);
+                                ctx.arc(cx, impactY, easedR * 210 * responsiveScale, 0, Math.PI * 2);
                                 ctx.stroke();
                             }
-                        });
-                    }
-
-                    // Update & draw metallic/gold impact sparks
-                    for (let i = particles.length - 1; i >= 0; i--) {
-                        const p = particles[i];
-                        p.x += p.vx * dt;
-                        p.y += p.vy * dt;
-                        p.vy += 420 * dt;
-                        p.vx *= 0.96;
-                        p.alpha -= dt * 1.45;
-                        if (p.alpha <= 0) {
-                            particles.splice(i, 1);
-                            continue;
+                            const rp2 = (post - 0.06) / 0.72;
+                            if (rp2 > 0 && rp2 < 1) {
+                                const easedR2 = 1 - Math.pow(1 - rp2, 3);
+                                ctx.strokeStyle = `rgba(96, 165, 250, ${((1 - rp2) * 0.55).toFixed(3)})`;
+                                ctx.lineWidth = Math.max(1, 2.2 * (1 - rp2));
+                                ctx.beginPath();
+                                ctx.arc(cx, impactY, easedR2 * 265 * responsiveScale, 0, Math.PI * 2);
+                                ctx.stroke();
+                            }
                         }
-                        ctx.save();
-                        ctx.globalAlpha = Math.max(0, p.alpha);
-                        ctx.fillStyle = p.color;
-                        ctx.beginPath();
-                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.restore();
                     }
 
-                    // Brand Reveal Typography below colliding trolleys (1.18s -> 3.0s)
-                    if (t >= IMPACT_TIME + 0.12) {
-                        const revealP = Math.min((t - (IMPACT_TIME + 0.12)) / 0.45, 1);
-                        const easedReveal = 1 - Math.pow(1 - revealP, 3);
-                        const textY = floorY + 62 * responsiveScale - (1 - easedReveal) * 16;
+                    if (activeParticles > 0) {
+                        let anyAlive = false;
+                        for (let i = 0; i < POOL_SIZE; i++) {
+                            if (pAlpha[i] <= 0.01) continue;
+                            anyAlive = true;
+                            pX[i] += pVx[i] * dt;
+                            pY[i] += pVy[i] * dt;
+                            pVy[i] += 430 * dt;
+                            pVx[i] *= 0.96;
+                            pAlpha[i] -= dt * 1.55;
+                            if (pAlpha[i] > 0.01) {
+                                ctx.globalAlpha = pAlpha[i];
+                                ctx.fillStyle = pColors[pColorIdx[i]];
+                                ctx.beginPath();
+                                ctx.arc(pX[i], pY[i], pSize[i], 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                        }
+                        ctx.globalAlpha = 1;
+                        if (!anyAlive) activeParticles = 0;
+                    }
 
-                        ctx.save();
+                    // Brand Reveal Typography below colliding trolleys
+                    if (t >= IMPACT_TIME + 0.1) {
+                        const revealP = Math.min((t - (IMPACT_TIME + 0.1)) / 0.42, 1);
+                        const easedReveal = 1 - Math.pow(1 - revealP, 3);
+                        const textY = floorY + 62 * responsiveScale - (1 - easedReveal) * 14;
+
                         ctx.globalAlpha = easedReveal;
                         ctx.textAlign = 'center';
                         ctx.fillStyle = '#f8fafc';
                         ctx.font = `italic 700 ${Math.round(40 * responsiveScale)}px "Cormorant Garamond", Georgia, serif`;
                         ctx.fillText('Poket Star EPOS', cx, textY);
 
-                        const barW = 76 * easedReveal;
-                        const barGrad = ctx.createLinearGradient(cx - barW, 0, cx + barW, 0);
-                        barGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
-                        barGrad.addColorStop(0.5, 'rgba(251, 191, 36, 0.9)');
-                        barGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-                        ctx.fillStyle = barGrad;
+                        const barW = 74 * easedReveal;
+                        ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
                         ctx.fillRect(cx - barW, textY + 12, barW * 2, 2);
 
-                        ctx.fillStyle = '#94a3b8';
-                        ctx.font = `600 ${Math.round(12 * responsiveScale)}px Inter, -apple-system, sans-serif`;
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.font = `600 ${Math.round(11 * responsiveScale)}px "Plus Jakarta Sans", -apple-system, sans-serif`;
                         ctx.fillText('ENTERPRISE RETAIL TERMINAL', cx, textY + 34 * responsiveScale);
-                        ctx.restore();
+                        ctx.globalAlpha = 1;
                     }
 
                     ctx.restore();
@@ -3212,29 +3401,51 @@
                     }
                 }
 
-                rafId = requestAnimationFrame(frame);
+                // Wait until initial DOM parse completes so frame 1 is never choked by HTML parsing
+                const beginRaf = () => {
+                    fadeTimer = setTimeout(() => {
+                        splash.classList.add('fade-out');
+                        document.body.classList.remove('intro-playing');
+                    }, FADE_START_MS);
 
-                fadeTimer = setTimeout(() => {
-                    splash.classList.add('fade-out');
-                }, DURATION_MS - 400);
+                    finishTimer = setTimeout(() => {
+                        window.dismissTrolleyCollisionIntro();
+                    }, DURATION_MS);
 
-                finishTimer = setTimeout(() => {
-                    window.dismissTrolleyCollisionIntro();
-                }, DURATION_MS);
+                    rafId = requestAnimationFrame(() => {
+                        rafId = requestAnimationFrame(frame);
+                    });
+                };
+
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', beginRaf, { once: true });
+                } else {
+                    beginRaf();
+                }
+
+                window.__posCleanupIntroResize = () => {
+                    if (resizeHandler) {
+                        window.removeEventListener('resize', resizeHandler);
+                        resizeHandler = null;
+                    }
+                };
             }
 
             window.dismissTrolleyCollisionIntro = function () {
                 if (rafId) cancelAnimationFrame(rafId);
                 if (fadeTimer) clearTimeout(fadeTimer);
                 if (finishTimer) clearTimeout(finishTimer);
+                if (window.__posCleanupIntroResize) window.__posCleanupIntroResize();
                 splash.classList.add('fade-out');
+                document.body.classList.remove('intro-playing');
                 setTimeout(() => {
                     splash.classList.add('hidden');
+                    notifyIntroSettled();
                     const passInput = document.getElementById('secLoginPass');
                     if (passInput && document.body.classList.contains('auth-locked')) {
                         try { passInput.focus(); } catch (e) {}
                     }
-                }, 380);
+                }, 460);
             };
             window.dismissBasketCollisionIntro = window.dismissTrolleyCollisionIntro;
 
@@ -3242,6 +3453,9 @@
                 if (rafId) cancelAnimationFrame(rafId);
                 if (fadeTimer) clearTimeout(fadeTimer);
                 if (finishTimer) clearTimeout(finishTimer);
+                if (window.__posCleanupIntroResize) window.__posCleanupIntroResize();
+                introSettled = false;
+                window.__posIntroActive = true;
                 splash.classList.remove('hidden', 'fade-out');
                 startAnimation();
             };
@@ -6115,7 +6329,7 @@ const browserExecutables = [
     </script>
 
     <script id="pos-system-state-json" type="application/json">
-{"updatedAt":"2026-12-11T11:52:53.066Z","users":[{"id":"USR-001","username":"admin","name":"Stevie Administrator","role":"admin","pin":"1234","tillId":"Till-01","status":"active","phone":"+254700000001","email":"admin@poketstar.com","permissions":["sales","discounts","refunds","inventory","reports","users"],"createdAt":"2026-01-01T00:00:00.000Z","lastLogin":"2026-12-10T14:02:38.357Z"},{"id":"USR-133","name":"sam","username":"sam","role":"cashier","tillId":"Till-01","pin":"1111","phone":"","email":"","permissions":["sales","discounts","inventory"],"status":"active","createdAt":"2026-09-26T12:02:14.113Z"}],"sales":[{"id":"TXN-1790424644809","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"616111517","name":"GEISHA FR","retailPrice":50,"price":50,"taxRate":16,"qty":1}],"subtotal":50,"paymentMethod":"cash","tendered":100,"change":50,"timestamp":"2026-09-26T12:10:44.809Z","ref":null},{"id":"TXN-1790484110456","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161100045545","name":"amara coconut 200ml","retailPrice":150,"price":150,"taxRate":16,"qty":2}],"subtotal":300,"paymentMethod":"cash","tendered":500,"change":200,"timestamp":"2026-09-27T04:41:50.456Z","ref":null},{"id":"TXN-1790487600612","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161100045545","name":"amara coconut 200ml","retailPrice":150,"price":150,"taxRate":16,"qty":1}],"subtotal":150,"paymentMethod":"cash","tendered":150,"change":0,"timestamp":"2026-09-27T05:40:00.612Z","ref":null},{"id":"TXN-1790763335593","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"price":170,"taxRate":16,"qty":1}],"subtotal":170,"paymentMethod":"cash","tendered":170,"change":0,"timestamp":"2026-09-30T10:15:35.593Z","ref":null},{"id":"TXN-1790871624861","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161102320268","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":2},{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"price":170,"taxRate":16,"qty":1}],"subtotal":370,"paymentMethod":"cash","tendered":370,"change":0,"timestamp":"2026-10-01T16:20:24.861Z","ref":null},{"id":"TXN-1790933342087","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"SKU-491645","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":1}],"subtotal":100,"paymentMethod":"cash","tendered":100,"change":0,"timestamp":"2026-10-02T09:29:02.087Z","ref":null},{"id":"TXN-1791212346777","cashier":"Main Store / Headquarters Administrator","cashierId":"USR-org-3015-mujbs2di-01","tillId":"Till-01","items":[{"barcode":"SKU-491645","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":1}],"subtotal":100,"paymentMethod":"cash","tendered":100,"change":0,"timestamp":"2026-10-05T14:59:06.777Z","ref":null},{"id":"TXN-1791556879758","cashier":"Stevie Administrator","cashierId":"USR-001","tillId":"Till-01","items":[{"barcode":"6008459000972","name":"AFIA MIXED FRUIT 500ML","retailPrice":90,"price":90,"taxRate":16,"qty":5}],"subtotal":450,"paymentMethod":"cash","tendered":450,"change":0,"timestamp":"2026-10-09T14:41:19.758Z","ref":null},{"id":"TXN-1791874084195","cashier":"sam","cashierId":"USR-123","tillId":"Till-01","items":[{"barcode":"-","name":"LOCAL SUGAR 1KG","retailPrice":150,"price":150,"taxRate":0,"qty":1}],"subtotal":150,"paymentMethod":"cash","tendered":150,"change":0,"timestamp":"2026-10-13T06:48:04.195Z","ref":null},{"id":"TXN-1791874127218","cashier":"sam","cashierId":"USR-123","tillId":"Till-01","items":[{"barcode":"6201100031237","name":"BODY LUXE ALOE VERA 100ML","retailPrice":110,"price":110,"taxRate":16,"qty":1}],"subtotal":110,"paymentMethod":"cash","tendered":110,"change":0,"timestamp":"2026-10-13T06:48:47.218Z","ref":null},{"id":"TXN-1793019815665","cashier":"Stevie Administrator","cashierId":"USR-001","tillId":"Till-01","items":[{"barcode":"6161102051308","name":"CLUB STONEY 300ML","retailPrice":30,"price":30,"taxRate":16,"qty":1}],"subtotal":30,"paymentMethod":"cash","tendered":30,"change":0,"timestamp":"2026-10-26T13:03:35.665Z","ref":null},{"id":"TXN-1796911650993","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"616762144342","name":"CLERE BABY PERFUMED JELLY 50G","retailPrice":70,"price":70,"taxRate":16,"qty":1}],"subtotal":70,"paymentMethod":"cash","tendered":70,"change":0,"timestamp":"2026-12-10T14:07:30.993Z","ref":null},{"id":"TXN-1796911771408","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"-","name":"LOCAL RICE 1KG","retailPrice":120,"price":120,"taxRate":0,"qty":1}],"subtotal":120,"paymentMethod":"mpesa","tendered":120,"change":0,"timestamp":"2026-12-10T14:09:31.408Z","ref":"MPE-1796911771408"},{"id":"TXN-1796912412362","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"6161115172311","name":"GEISHA FRAGRANT ROSEHONEY SOAP 90G","retailPrice":50,"price":50,"taxRate":16,"qty":1}],"subtotal":50,"paymentMethod":"cash","tendered":50,"change":0,"timestamp":"2026-12-10T14:20:12.362Z","ref":null}],"heldSales":[{"id":1790865465431,"items":[{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"taxRate":16,"qty":1}],"subtotal":170,"timestamp":"5:37:45 PM"}],"invoices":[{"id":"INV-2026-101","type":"CUSTOMER_INVOICE","partyName":"Afritech Solutions Kenya Ltd","partyPin":"P051122334A","date":"2026-09-26","dueDate":"2026-10-10","terms":"Net 14 Days","items":[{"name":"Espresso Coffee","qty":10,"retailPrice":250,"taxRate":16},{"name":"Mineral Water 500ml","qty":20,"retailPrice":70,"taxRate":0}],"subtotal":3551.72,"vat16":344.83,"exempt":1400,"total":3900,"status":"UNPAID / CREDIT","notes":"Corporate Account Purchase Order Ref PO-7781"},{"id":"PUR-2026-202","type":"SUPPLIER_PURCHASE","partyName":"Brookside Dairies Wholesale","partyInvoiceNo":"SUP-90412","date":"2026-09-26","dueDate":"2026-09-26","items":[{"name":"Fresh Milk 1L","qty":50,"unitCost":80,"taxRate":16}],"subtotal":3448.28,"vat16":551.72,"exempt":0,"total":4000,"status":"PAID","notes":"Inventory Restock Delivery Receipt"}],"voidedSales":[],"theme":"light","activePrinterDriverId":"drv-escpos-generic","settings":{"pos_store_name":"POKET STAR BOUTIQUE","pos_store_footer_msg":"THANK YOU FOR SHOPPING WITH US! GOODS ONCE SOLD ARE SUBJECT TO STORE POLICY.","pos_printer_width":"58mm","pos_receipt_format":"standard","pos_receipt_size":"large","pos_silent_print_mode":"true","pos_auto_print":"true","pos_print_sound":"true","pos_spool_server":"true","pos_network_printer_port":"9100","pos_serial_baud":"9600","pos_print_cookies_allowed":"true"}}
+{"updatedAt":"2026-12-14T14:05:09.441Z","users":[{"id":"USR-001","username":"admin","name":"Stevie Administrator","role":"admin","tillId":"Till-01","status":"active","phone":"+254700000001","email":"admin@poketstar.com","permissions":["sales","discounts","refunds","inventory","reports","users"],"createdAt":"2026-01-01T00:00:00.000Z","lastLogin":"2026-12-14T14:05:08.272Z","pinHash":"scrypt$7616c49c363387ba2d501d4ae6721957$cd4742ffcda2dc1d5fa60f5f6ee58395a1043affc521b8b7e6941d0a64aab43e"},{"id":"USR-133","name":"sam","username":"sam","role":"cashier","tillId":"Till-01","pin":"1111","phone":"","email":"","permissions":["sales","discounts","inventory"],"status":"active","createdAt":"2026-09-26T12:02:14.113Z","lastLogin":"2026-12-11T11:53:20.486Z"}],"sales":[{"id":"TXN-1790424644809","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"616111517","name":"GEISHA FR","retailPrice":50,"price":50,"taxRate":16,"qty":1}],"subtotal":50,"paymentMethod":"cash","tendered":100,"change":50,"timestamp":"2026-09-26T12:10:44.809Z","ref":null},{"id":"TXN-1790484110456","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161100045545","name":"amara coconut 200ml","retailPrice":150,"price":150,"taxRate":16,"qty":2}],"subtotal":300,"paymentMethod":"cash","tendered":500,"change":200,"timestamp":"2026-09-27T04:41:50.456Z","ref":null},{"id":"TXN-1790487600612","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161100045545","name":"amara coconut 200ml","retailPrice":150,"price":150,"taxRate":16,"qty":1}],"subtotal":150,"paymentMethod":"cash","tendered":150,"change":0,"timestamp":"2026-09-27T05:40:00.612Z","ref":null},{"id":"TXN-1790763335593","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"price":170,"taxRate":16,"qty":1}],"subtotal":170,"paymentMethod":"cash","tendered":170,"change":0,"timestamp":"2026-09-30T10:15:35.593Z","ref":null},{"id":"TXN-1790871624861","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"6161102320268","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":2},{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"price":170,"taxRate":16,"qty":1}],"subtotal":370,"paymentMethod":"cash","tendered":370,"change":0,"timestamp":"2026-10-01T16:20:24.861Z","ref":null},{"id":"TXN-1790933342087","cashier":"sam","cashierId":"USR-121","tillId":"Till-01","items":[{"barcode":"SKU-491645","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":1}],"subtotal":100,"paymentMethod":"cash","tendered":100,"change":0,"timestamp":"2026-10-02T09:29:02.087Z","ref":null},{"id":"TXN-1791212346777","cashier":"Main Store / Headquarters Administrator","cashierId":"USR-org-3015-mujbs2di-01","tillId":"Till-01","items":[{"barcode":"SKU-491645","name":"supa loaf 600g","retailPrice":100,"price":100,"taxRate":16,"qty":1}],"subtotal":100,"paymentMethod":"cash","tendered":100,"change":0,"timestamp":"2026-10-05T14:59:06.777Z","ref":null},{"id":"TXN-1791556879758","cashier":"Stevie Administrator","cashierId":"USR-001","tillId":"Till-01","items":[{"barcode":"6008459000972","name":"AFIA MIXED FRUIT 500ML","retailPrice":90,"price":90,"taxRate":16,"qty":5}],"subtotal":450,"paymentMethod":"cash","tendered":450,"change":0,"timestamp":"2026-10-09T14:41:19.758Z","ref":null},{"id":"TXN-1791874084195","cashier":"sam","cashierId":"USR-123","tillId":"Till-01","items":[{"barcode":"-","name":"LOCAL SUGAR 1KG","retailPrice":150,"price":150,"taxRate":0,"qty":1}],"subtotal":150,"paymentMethod":"cash","tendered":150,"change":0,"timestamp":"2026-10-13T06:48:04.195Z","ref":null},{"id":"TXN-1791874127218","cashier":"sam","cashierId":"USR-123","tillId":"Till-01","items":[{"barcode":"6201100031237","name":"BODY LUXE ALOE VERA 100ML","retailPrice":110,"price":110,"taxRate":16,"qty":1}],"subtotal":110,"paymentMethod":"cash","tendered":110,"change":0,"timestamp":"2026-10-13T06:48:47.218Z","ref":null},{"id":"TXN-1793019815665","cashier":"Stevie Administrator","cashierId":"USR-001","tillId":"Till-01","items":[{"barcode":"6161102051308","name":"CLUB STONEY 300ML","retailPrice":30,"price":30,"taxRate":16,"qty":1}],"subtotal":30,"paymentMethod":"cash","tendered":30,"change":0,"timestamp":"2026-10-26T13:03:35.665Z","ref":null},{"id":"TXN-1796911650993","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"616762144342","name":"CLERE BABY PERFUMED JELLY 50G","retailPrice":70,"price":70,"taxRate":16,"qty":1}],"subtotal":70,"paymentMethod":"cash","tendered":70,"change":0,"timestamp":"2026-12-10T14:07:30.993Z","ref":null},{"id":"TXN-1796911771408","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"-","name":"LOCAL RICE 1KG","retailPrice":120,"price":120,"taxRate":0,"qty":1}],"subtotal":120,"paymentMethod":"mpesa","tendered":120,"change":0,"timestamp":"2026-12-10T14:09:31.408Z","ref":"MPE-1796911771408"},{"id":"TXN-1796912412362","cashier":"sam","cashierId":"USR-133","tillId":"Till-01","items":[{"barcode":"6161115172311","name":"GEISHA FRAGRANT ROSEHONEY SOAP 90G","retailPrice":50,"price":50,"taxRate":16,"qty":1}],"subtotal":50,"paymentMethod":"cash","tendered":50,"change":0,"timestamp":"2026-12-10T14:20:12.362Z","ref":null}],"heldSales":[{"id":1790865465431,"items":[{"barcode":"SKU-293115","name":"amara coconut 200ml","retailPrice":170,"taxRate":16,"qty":1}],"subtotal":170,"timestamp":"5:37:45 PM"}],"invoices":[{"id":"INV-2026-101","type":"CUSTOMER_INVOICE","partyName":"Afritech Solutions Kenya Ltd","partyPin":"P051122334A","date":"2026-09-26","dueDate":"2026-10-10","terms":"Net 14 Days","items":[{"name":"Espresso Coffee","qty":10,"retailPrice":250,"taxRate":16},{"name":"Mineral Water 500ml","qty":20,"retailPrice":70,"taxRate":0}],"subtotal":3551.72,"vat16":344.83,"exempt":1400,"total":3900,"status":"UNPAID / CREDIT","notes":"Corporate Account Purchase Order Ref PO-7781"},{"id":"PUR-2026-202","type":"SUPPLIER_PURCHASE","partyName":"Brookside Dairies Wholesale","partyInvoiceNo":"SUP-90412","date":"2026-09-26","dueDate":"2026-09-26","items":[{"name":"Fresh Milk 1L","qty":50,"unitCost":80,"taxRate":16}],"subtotal":3448.28,"vat16":551.72,"exempt":0,"total":4000,"status":"PAID","notes":"Inventory Restock Delivery Receipt"}],"voidedSales":[],"theme":"light","activePrinterDriverId":"drv-escpos-generic","settings":{"pos_store_name":"POKET STAR BOUTIQUE","pos_store_footer_msg":"THANK YOU FOR SHOPPING WITH US! GOODS ONCE SOLD ARE SUBJECT TO STORE POLICY.","pos_printer_width":"58mm","pos_receipt_format":"standard","pos_receipt_size":"large","pos_silent_print_mode":"true","pos_auto_print":"true","pos_print_sound":"true","pos_spool_server":"true","pos_network_printer_port":"9100","pos_serial_baud":"9600","pos_print_cookies_allowed":"true"}}
     </script>
 
     <!-- Interactive Script Engine -->
@@ -6635,9 +6849,11 @@ const browserExecutables = [
             } catch (e) {}
 
             const sendSyncRequest = () => {
+                if (!state.isAuthenticated || !isAdmin()) return Promise.resolve(null);
                 return fetch('/api/system/sync-exe', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify(payload)
                 }).then(r => r.json()).catch(() => null);
             };
@@ -6652,7 +6868,7 @@ const browserExecutables = [
             return Promise.resolve(null);
         }
 
-        function saveState(saveCatalog = false, syncExe = true) {
+        function saveState(saveCatalog = false, syncExe = false) {
             try {
                 if (saveCatalog) {
                     localStorage.setItem('pos_products', JSON.stringify(state.products));
@@ -6822,6 +7038,7 @@ const browserExecutables = [
         function reindexProducts() {
             state.productMap = new Map();
             state.products.forEach((p, idx) => {
+                p._idx = idx;
                 if (p.taxRate === undefined || p.taxRate === null) {
                     p.taxRate = 16;
                 } else {
@@ -7425,17 +7642,22 @@ const browserExecutables = [
         }
 
         function getOrgHeaders(customHeaders = {}) {
-            return {
+            const headers = {
                 ...customHeaders,
                 'X-Organization-Id': currentOrgId,
                 'X-Tenant-Id': currentOrgId
             };
+            if (state && state.authToken) {
+                headers['Authorization'] = 'Bearer ' + state.authToken;
+            }
+            return headers;
         }
 
         async function loadOrganizations(autoSelect = true) {
             try {
                 if (window.location.protocol.startsWith('http')) {
                     const res = await fetch('/api/orgs', {
+                        credentials: 'same-origin',
                         headers: getOrgHeaders()
                     });
                     if (res.ok) {
@@ -7679,10 +7901,8 @@ const browserExecutables = [
                 if (window.location.protocol.startsWith("http")) {
                     const res = await fetch("/api/orgs", {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            ...getOrgHeaders()
-                        },
+                        credentials: "same-origin",
+                        headers: getOrgHeaders({ "Content-Type": "application/json" }),
                         body: JSON.stringify(payload)
                     });
                     const data = await res.json();
@@ -7757,10 +7977,8 @@ const browserExecutables = [
                 if (window.location.protocol.startsWith("http")) {
                     const res = await fetch(`/api/orgs/${encodeURIComponent(orgId)}`, {
                         method: "PUT",
-                        headers: {
-                            "Content-Type": "application/json",
-                            ...getOrgHeaders()
-                        },
+                        credentials: "same-origin",
+                        headers: getOrgHeaders({ "Content-Type": "application/json" }),
                         body: JSON.stringify(updates)
                     });
                     if (res.ok) {
@@ -7808,6 +8026,7 @@ const browserExecutables = [
                 if (window.location.protocol.startsWith("http")) {
                     await fetch(`/api/orgs/${encodeURIComponent(orgId)}`, {
                         method: "DELETE",
+                        credentials: "same-origin",
                         headers: getOrgHeaders()
                     });
                 }
@@ -7826,6 +8045,7 @@ const browserExecutables = [
             try {
                 if (window.location.protocol.startsWith("http")) {
                     const res = await fetch(`/api/orgs/${encodeURIComponent(targetId)}/backup`, {
+                        credentials: "same-origin",
                         headers: getOrgHeaders()
                     });
                     if (res.ok) {
@@ -7894,10 +8114,8 @@ const browserExecutables = [
                     if (window.location.protocol.startsWith("http")) {
                         const res = await fetch("/api/orgs/import-backup", {
                             method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                ...getOrgHeaders()
-                            },
+                            credentials: "same-origin",
+                            headers: getOrgHeaders({ "Content-Type": "application/json" }),
                             body: JSON.stringify(json)
                         });
                         const data = await res.json();
@@ -8022,7 +8240,10 @@ const browserExecutables = [
             let loaded = false;
             if (window.location.protocol.startsWith('http')) {
                 try {
-                    const res = await fetch('/api/products', { headers: getOrgHeaders() });
+                    const res = await fetch('/api/products', {
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders()
+                    });
                     if (res.ok) {
                         const data = await res.json();
                         const list = Array.isArray(data) ? data : (data.products || []);
@@ -8083,14 +8304,17 @@ const browserExecutables = [
             const categories = ['All', ...new Set(state.products.map(p => p.category || 'General'))].sort();
             const catContainer = document.getElementById('categoriesFilter');
             if (catContainer) {
-                catContainer.innerHTML = categories.map(cat => `
-                    <button type="button" class="cat-link ${state.currentCategory === cat ? 'active' : ''}" onclick="filterCategory('${cat}', this)">${cat}</button>
-                `).join('');
+                catContainer.innerHTML = categories.map(cat => {
+                    const safeCat = escapeHtml(cat);
+                    return `
+                    <button type="button" class="cat-link ${state.currentCategory === cat ? 'active' : ''}" onclick="filterCategory('${safeCat}', this)">${safeCat}</button>
+                `;
+                }).join('');
             }
             const modalCatSelect = document.getElementById('p_category');
             if (modalCatSelect) {
                 const uniqueCats = ['Beverages', 'Pastry', 'Snacks & Bakery', 'Grocery', 'Cleaning & Household', 'Personal Care & Beauty', 'Stationery', 'Home & Hardware', 'General'];
-                modalCatSelect.innerHTML = uniqueCats.map(c => `<option value="${c}">${c}</option>`).join('');
+                modalCatSelect.innerHTML = uniqueCats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
             }
         }
 
@@ -8479,12 +8703,9 @@ const browserExecutables = [
                 ref: transactionRef
             };
 
-            // Deduct inventory stock accurately
+            // Deduct inventory stock in O(1) via indexed map lookup
             saleData.items.forEach(item => {
-                const p = state.products.find(prod => 
-                    (item.barcode && item.barcode !== '-' && prod.barcode === item.barcode) ||
-                    (prod.name && item.name && prod.name === item.name)
-                );
+                const p = (item.barcode && item.barcode !== '-' ? findProduct(item.barcode) : null) || findProduct(item.name);
                 if (p) p.qty = Math.max(0, p.qty - item.qty);
             });
 
@@ -8494,7 +8715,8 @@ const browserExecutables = [
             if (window.location.protocol.startsWith('http')) {
                 fetch('/api/sales', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         items: saleData.items,
                         total: saleData.subtotal,
@@ -8518,14 +8740,11 @@ const browserExecutables = [
             cloudSyncIfConnected(async (db) => {
                 await db.syncSale(currentOrgId, saleData);
                 for (const item of saleData.items) {
-                    const p = state.products.find(prod =>
-                        (item.barcode && item.barcode !== '-' && prod.barcode === item.barcode) ||
-                        (prod.name && item.name && prod.name === item.name)
-                    );
+                    const p = (item.barcode && item.barcode !== '-' ? findProduct(item.barcode) : null) || findProduct(item.name);
                     if (p) await db.syncProduct(currentOrgId, p);
                 }
             });
-            saveState(true);
+            saveState(true, false);
             renderCart();
             renderProductSidebar();
             renderProductsListTab();
@@ -9205,12 +9424,16 @@ const browserExecutables = [
                 });
 
             // Check products API
-            fetch('/api/products')
+            fetch('/api/products', {
+                credentials: 'same-origin',
+                headers: getOrgHeaders()
+            })
                 .then(r => r.json())
                 .then(items => {
+                    const list = Array.isArray(items) ? items : (items && Array.isArray(items.products) ? items.products : null);
                     const prodEl = document.getElementById('diag-products-val');
-                    if (prodEl && Array.isArray(items)) {
-                        prodEl.textContent = `● ${items.length} Items Live`;
+                    if (prodEl && Array.isArray(list)) {
+                        prodEl.textContent = `● ${list.length} Items Live`;
                     }
                 })
                 .catch(() => {});
@@ -9736,8 +9959,8 @@ const browserExecutables = [
                 try {
                     const res = await fetch('/api/printer/print', {
                         method: 'POST',
-                        credentials: 'include',
-                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: payload
                     });
                     if (res.ok) {
@@ -9915,12 +10138,12 @@ const browserExecutables = [
                                 <span style="font-size: 0.72rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: ${isLatest ? 'var(--accent)' : 'var(--ink-faint)'}; color: ${isLatest ? '#ffffff' : 'var(--ink)'};">
                                     ${isLatest ? 'MOST RECENT' : '#' + (idx + 1)}
                                 </span>
-                                <strong style="font-size: 0.88rem; color: var(--ink); font-family: monospace;">${sale.id || 'TXN-' + idx}</strong>
-                                <span style="font-size: 0.75rem; color: var(--text-muted);">${timeStr}</span>
+                                <strong style="font-size: 0.88rem; color: var(--ink); font-family: monospace;">${escapeHtml(sale.id || 'TXN-' + idx)}</strong>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(timeStr)}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span style="font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 3px; background: rgba(0,0,0,0.05); color: ${methodColor}; border: 1px solid var(--border);">
-                                    ${method}
+                                    ${escapeHtml(method)}
                                 </span>
                                 <div style="font-size: 1.15rem; font-weight: 800; color: var(--accent); font-family: 'Cormorant Garamond', serif;">
                                     ${formattedTotal}
@@ -9929,19 +10152,19 @@ const browserExecutables = [
                         </div>
 
                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border);">
-                            <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px;" title="${itemsPreview}">
-                                <strong style="color: var(--ink);">${itemCount} item${itemCount !== 1 ? 's' : ''}:</strong> ${itemsPreview}
+                            <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px;" title="${escapeHtml(itemsPreview)}">
+                                <strong style="color: var(--ink);">${itemCount} item${itemCount !== 1 ? 's' : ''}:</strong> ${escapeHtml(itemsPreview)}
                             </div>
                             <div style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;">
-                                ${sale.tillId || 'Till-01'} • ${sale.cashier || 'Cashier'}
+                                ${escapeHtml(sale.tillId || 'Till-01')} • ${escapeHtml(sale.cashier || 'Cashier')}
                             </div>
                         </div>
 
                         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px;">
-                            <button type="button" class="btn secondary outline" onclick="previewRePrintSale('${sale.id}')" style="padding: 5px 12px; font-size: 0.75rem; border-radius: 3px;">
+                            <button type="button" class="btn secondary outline" onclick="previewRePrintSale('${escapeHtml(sale.id)}')" style="padding: 5px 12px; font-size: 0.75rem; border-radius: 3px;">
                                 View Slip
                             </button>
-                            <button type="button" class="btn" onclick="executeRePrintSale('${sale.id}')" style="padding: 5px 14px; font-size: 0.78rem; font-weight: 700; background: #059669; color: #ffffff; border: none; border-radius: 3px; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 2px 5px rgba(5, 150, 105, 0.25);">
+                            <button type="button" class="btn" onclick="executeRePrintSale('${escapeHtml(sale.id)}')" style="padding: 5px 14px; font-size: 0.78rem; font-weight: 700; background: #059669; color: #ffffff; border: none; border-radius: 3px; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 2px 5px rgba(5, 150, 105, 0.25);">
                                 <span>Re-Print Receipt</span>
                             </button>
                         </div>
@@ -10116,7 +10339,10 @@ const browserExecutables = [
 
             let data = null;
             try {
-                const res = await fetch('/api/printer/printers');
+                const res = await fetch('/api/printer/printers', {
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders()
+                });
                 if (res.ok) data = await res.json();
             } catch (e) {}
 
@@ -10272,7 +10498,6 @@ const browserExecutables = [
 
             closePrinterSettingsModal();
             updatePrinterStatusIndicators();
-            syncChangesToExeFiles('printer_settings_saved');
             cloudSyncIfConnected(db => db.syncSettings(currentOrgId, {
                 theme: state.theme || 'dark',
                 activePrinterDriverId: state.activePrinterDriverId || 'drv-escpos-generic',
@@ -10457,7 +10682,6 @@ exit
             populateActiveDriverSelect();
             renderActiveDriverSpecs();
             renderInstalledDriversList();
-            syncChangesToExeFiles('active_printer_driver_changed');
             showPosToast(`Active printer driver switched to "${drv.name}".`, 'info', 2500);
         }
 
@@ -10546,10 +10770,8 @@ exit
             try {
                 const resp = await fetch('/api/printer/save-driver-to-html', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-POS-Role': 'admin'
-                    },
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         driver: newDriver,
                         drivers: state.printerDrivers
@@ -10617,10 +10839,8 @@ exit
             try {
                 await fetch('/api/printer/save-driver-to-html', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-POS-Role': 'admin'
-                    },
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ drivers: state.printerDrivers })
                 });
             } catch (e) {}
@@ -10767,10 +10987,8 @@ exit
             try {
                 const resp = await fetch('/api/printer/reset', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-POS-Role': 'admin'
-                    }
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' })
                 });
                 const data = await resp.json();
                 if (feedback) {
@@ -10800,10 +11018,8 @@ exit
             try {
                 await fetch('/api/printer/reset', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-POS-Role': 'admin'
-                    }
+                    credentials: 'same-origin',
+                    headers: getOrgHeaders({ 'Content-Type': 'application/json' })
                 });
                 showPosToast('Print spool queue cleared successfully.', 'info', 3000);
             } catch (e) {
@@ -11042,7 +11258,10 @@ exit
         async function loadUsersFromBackend(forceReload = false) {
             if (window.location.protocol.startsWith('http')) {
                 try {
-                    const res = await fetch('/api/users', { headers: getOrgHeaders() });
+                    const res = await fetch('/api/users', {
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders()
+                    });
                     const ct = (res.headers.get('content-type') || '').toLowerCase();
                     if (res.ok && ct.includes('application/json')) {
                         const data = await res.json();
@@ -11158,36 +11377,36 @@ exit
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     <div style="width: 40px; height: 40px; border-radius: 50%; background: ${rColor.bg}; border: 1.5px solid ${rColor.border}; color: ${rColor.text}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem;">
-                                        ${u.name ? u.name.charAt(0).toUpperCase() : 'U'}
+                                        ${escapeHtml(u.name ? u.name.charAt(0).toUpperCase() : 'U')}
                                     </div>
                                     <div>
-                                        <h3 style="font-size: 1.1rem; margin: 0; color: var(--ink); font-weight: 700;">${u.name}</h3>
-                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">@${u.username} • PIN: <span style="font-family:monospace;">••••</span></div>
+                                        <h3 style="font-size: 1.1rem; margin: 0; color: var(--ink); font-weight: 700;">${escapeHtml(u.name)}</h3>
+                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">@${escapeHtml(u.username)} • PIN: <span style="font-family:monospace;">••••</span></div>
                                     </div>
                                 </div>
                                 <span style="background: ${rColor.bg}; color: ${rColor.text}; border: 1px solid ${rColor.border}; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 3px; text-transform: uppercase;">
-                                    ${u.role}
+                                    ${escapeHtml(u.role)}
                                 </span>
                             </div>
 
                             <div style="font-size: 0.8rem; color: var(--ink); margin-bottom: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
-                                <div>Register: <strong style="color: var(--accent);">${u.tillId || 'Till-01'}</strong></div>
+                                <div>Register: <strong style="color: var(--accent);">${escapeHtml(u.tillId || 'Till-01')}</strong></div>
                                 <div>Status: <strong style="color: ${isSuspended ? '#ef4444' : '#10b981'};">${isSuspended ? 'Suspended' : 'Active'}</strong></div>
-                                ${u.phone ? `<div style="grid-column: 1 / -1; color: var(--text-muted);">Phone: ${u.phone}</div>` : ''}
-                                ${u.email ? `<div style="grid-column: 1 / -1; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis;">Email: ${u.email}</div>` : ''}
+                                ${u.phone ? `<div style="grid-column: 1 / -1; color: var(--text-muted);">Phone: ${escapeHtml(u.phone)}</div>` : ''}
+                                ${u.email ? `<div style="grid-column: 1 / -1; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis;">Email: ${escapeHtml(u.email)}</div>` : ''}
                             </div>
 
                             <div style="margin-bottom: 1rem;">
                                 <div style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 4px;">Authorized Permissions</div>
                                 <div style="display: flex; flex-wrap: wrap; gap: 4px;">
-                                    ${permsList.map(p => `<span style="background: var(--ink-faint); border: 1px solid var(--border); font-size: 10px; padding: 1px 6px; border-radius: 2px; color: var(--ink);">${p}</span>`).join('')}
+                                    ${permsList.map(p => `<span style="background: var(--ink-faint); border: 1px solid var(--border); font-size: 10px; padding: 1px 6px; border-radius: 2px; color: var(--ink);">${escapeHtml(p)}</span>`).join('')}
                                 </div>
                             </div>
                         </div>
 
                         <div style="display: flex; gap: 6px; border-top: 1px solid var(--border); padding-top: 0.75rem; flex-wrap: wrap;">
                             ${!isActive ? `
-                                <button type="button" class="btn" onclick="quickSwitchToUser('${u.id}')" style="flex: 1; padding: 5px 8px; font-size: 11.5px; background: #059669; color: #ffffff; font-weight: 700;">
+                                <button type="button" class="btn" onclick="quickSwitchToUser('${escapeHtml(u.id)}')" style="flex: 1; padding: 5px 8px; font-size: 11.5px; background: #059669; color: #ffffff; font-weight: 700;">
                                     Switch To
                                 </button>
                             ` : `
@@ -11195,14 +11414,14 @@ exit
                                     In Use
                                 </button>
                             `}
-                            <button type="button" class="btn secondary outline" onclick="openEditUserModal('${u.id}')" style="padding: 5px 8px; font-size: 11.5px;">
+                            <button type="button" class="btn secondary outline" onclick="openEditUserModal('${escapeHtml(u.id)}')" style="padding: 5px 8px; font-size: 11.5px;">
                                 Edit
                             </button>
-                            <button type="button" class="btn secondary outline" onclick="toggleUserStatus('${u.id}')" style="padding: 5px 8px; font-size: 11.5px; color: ${isSuspended ? '#10b981' : '#d97706'};">
+                            <button type="button" class="btn secondary outline" onclick="toggleUserStatus('${escapeHtml(u.id)}')" style="padding: 5px 8px; font-size: 11.5px; color: ${isSuspended ? '#10b981' : '#d97706'};">
                                 ${isSuspended ? 'Activate' : 'Suspend'}
                             </button>
                             ${state.users.length > 1 ? `
-                                <button type="button" class="btn secondary outline" onclick="deleteUser('${u.id}')" style="padding: 5px 8px; font-size: 11.5px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
+                                <button type="button" class="btn secondary outline" onclick="deleteUser('${escapeHtml(u.id)}')" style="padding: 5px 8px; font-size: 11.5px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
                                     Delete
                                 </button>
                             ` : ''}
@@ -11371,6 +11590,7 @@ exit
                 if (window.location.protocol.startsWith('http')) {
                     fetch(`/api/users/${encodeURIComponent(id)}`, {
                         method: 'PUT',
+                        credentials: 'same-origin',
                         headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify(userData)
                     }).catch(e => console.warn('API User update note:', e));
@@ -11386,6 +11606,7 @@ exit
                 if (window.location.protocol.startsWith('http')) {
                     fetch('/api/users', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify(newUser)
                     }).catch(e => console.warn('API User create note:', e));
@@ -11431,6 +11652,7 @@ exit
                 if (window.location.protocol.startsWith('http')) {
                     fetch(`/api/users/${encodeURIComponent(userId)}`, {
                         method: 'DELETE',
+                        credentials: 'same-origin',
                         headers: getOrgHeaders()
                     }).catch(() => {});
                 }
@@ -11458,6 +11680,7 @@ exit
             if (window.location.protocol.startsWith('http')) {
                 fetch(`/api/users/${encodeURIComponent(userId)}`, {
                     method: 'PUT',
+                    credentials: 'same-origin',
                     headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ status: user.status })
                 }).catch(() => {});
@@ -11480,8 +11703,8 @@ exit
             if (!modal || !select) return;
 
             select.innerHTML = state.users.filter(u => u.status !== 'suspended').map(u => `
-                <option value="${u.id}" ${((preselectUserId && u.id === preselectUserId) || (!preselectUserId && state.currentUser && u.id === state.currentUser.id)) ? 'selected' : ''}>
-                    ${u.name} — ${u.role.toUpperCase()} (${u.tillId || 'Till-01'})
+                <option value="${escapeHtml(u.id)}" ${((preselectUserId && u.id === preselectUserId) || (!preselectUserId && state.currentUser && u.id === state.currentUser.id)) ? 'selected' : ''}>
+                    ${escapeHtml(u.name)} — ${escapeHtml((u.role || 'cashier').toUpperCase())} (${escapeHtml(u.tillId || 'Till-01')})
                 </option>
             `).join('');
 
@@ -11570,6 +11793,7 @@ exit
                 try {
                     const authRes = await fetch('/api/users/auth/pin', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ userId: targetUserId, username: targetUser.username, pin: enteredPin })
                     });
@@ -12132,14 +12356,6 @@ exit
             // 2. Offline / Standalone Desktop (.exe) / Unsynced Local Staff Verification
             if (!serverHandledAuth && !matchedUser) {
                 matchedUser = lookupLocalCredentialMatch(cleanId, cleanSecret, selectedTill);
-                if (matchedUser && serverRejectedStatus === 401 && window.location.protocol.startsWith('http')) {
-                    // Sync locally-created/offline staff record up to server registry cleanly
-                    fetch('/api/users', {
-                        method: 'POST',
-                        headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify(matchedUser)
-                    }).catch(() => {});
-                }
             }
 
             if (submitBtn) {
@@ -12172,6 +12388,13 @@ exit
                 updateHeaderActiveUser();
                 renderUsersListTab();
                 hideAppSecurityLockScreen();
+
+                if (window.location.protocol.startsWith('http')) {
+                    Promise.all([
+                        fetchProductsFromAPI(false),
+                        loadUsersFromBackend(false)
+                    ]).catch(() => {});
+                }
 
                 if (typeof barcodeInput !== 'undefined' && barcodeInput) {
                     setTimeout(() => barcodeInput.focus(), 120);
@@ -12253,8 +12476,8 @@ exit
                 div.className = 'hold-item';
                 div.innerHTML = `
                     <div class="hold-item-header">
-                        <span>Hold #${hs.id.toString().slice(-4)}</span>
-                        <span>${hs.timestamp}</span>
+                        <span>Hold #${escapeHtml(hs.id.toString().slice(-4))}</span>
+                        <span>${escapeHtml(hs.timestamp)}</span>
                     </div>
                     <div class="hold-item-details">Items: ${hs.items.length} | Total: ${format(hs.subtotal)}</div>
                     <div class="hold-buttons">
@@ -12323,7 +12546,7 @@ exit
             const displayList = filtered.slice(0, 30);
 
             displayList.forEach((p) => {
-                const origIdx = state.products.indexOf(p);
+                const origIdx = p._idx !== undefined ? p._idx : state.products.indexOf(p);
                 const stockClass = p.qty <= 0 ? 'stock-out' : p.qty < 10 ? 'stock-low' : 'stock-normal';
                 const stockLabel = p.qty <= 0 ? 'Out of Stock' : `${p.qty} in stock`;
                 const taxLabel = p.taxRate === 0 ? '0% EXEMPT' : '16% VAT';
@@ -12332,13 +12555,13 @@ exit
                 item.className = 'product-item';
                 item.innerHTML = `
                     <div class="product-item-name">
-                        <span>${p.name}</span>
+                        <span>${escapeHtml(p.name)}</span>
                         <span>${format(p.price)}</span>
                     </div>
                     <div class="product-item-details">
                         <span class="stock-badge ${stockClass}">${stockLabel}</span>
                         <span class="stock-badge ${p.taxRate === 0 ? 'stock-low' : 'stock-normal'}">${taxLabel}</span>
-                        <span>SKU: ${p.barcode || 'N/A'}</span>
+                        <span>SKU: ${escapeHtml(p.barcode || 'N/A')}</span>
                     </div>
                     <div class="product-item-actions">
                         <button onclick="addToCart(null, ${origIdx})">Add to Cart</button>
@@ -12352,7 +12575,7 @@ exit
             if (filtered.length > 30) {
                 const moreNote = document.createElement('div');
                 moreNote.style.cssText = 'text-align: center; font-size: 0.72rem; color: var(--text-muted); padding: 8px 0;';
-                moreNote.innerHTML = `Showing 30 of <strong>${filtered.length}</strong> items in ${state.currentCategory}. <a href="javascript:void(0)" onclick="switchTab('products')" style="color:var(--accent); text-decoration:underline;">View All in Catalog →</a>`;
+                moreNote.innerHTML = `Showing 30 of <strong>${filtered.length}</strong> items in ${escapeHtml(state.currentCategory)}. <a href="javascript:void(0)" onclick="switchTab('products')" style="color:var(--accent); text-decoration:underline;">View All in Catalog →</a>`;
                 sidebar.appendChild(moreNote);
             }
         }
@@ -12371,7 +12594,7 @@ exit
             if (catSelect) {
                 const uniqueCats = ['All', ...new Set(state.products.map(p => p.category || 'General'))].sort();
                 if (catSelect.options.length !== uniqueCats.length) {
-                    catSelect.innerHTML = uniqueCats.map(c => `<option value="${c}" ${catalogCategoryChoice === c ? 'selected' : ''}>${c}</option>`).join('');
+                    catSelect.innerHTML = uniqueCats.map(c => `<option value="${escapeHtml(c)}" ${catalogCategoryChoice === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
                 }
             }
 
@@ -12382,7 +12605,8 @@ exit
             }
 
             if (catalogSearchTerm) {
-                filtered = filtered.filter(p => 
+                filtered = filtered.filter(p =>
+                    (p._searchStr && p._searchStr.includes(catalogSearchTerm)) ||
                     p.name.toLowerCase().includes(catalogSearchTerm) || 
                     (p.barcode && p.barcode.toLowerCase().includes(catalogSearchTerm)) ||
                     (p.category && p.category.toLowerCase().includes(catalogSearchTerm))
@@ -12424,7 +12648,7 @@ exit
 
             list.innerHTML = '';
             pageItems.forEach((p) => {
-                const origIdx = state.products.indexOf(p);
+                const origIdx = p._idx !== undefined ? p._idx : state.products.indexOf(p);
                 const div = document.createElement('div');
                 div.style.cssText = 'background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 14px 18px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; transition: border-color 0.2s;';
                 const taxBadge = p.taxRate === 0 ? '<span class="stock-badge stock-low" style="font-size:10px;">0% EXEMPT</span>' : '<span class="stock-badge stock-normal" style="font-size:10px;">16% VAT</span>';
@@ -12433,13 +12657,13 @@ exit
                 div.innerHTML = `
                     <div>
                         <div style="font-weight: 600; font-size: 0.92rem; display: flex; align-items: center; gap: 8px; color: var(--ink);">
-                            <span>${p.name}</span> 
-                            <small style="color:var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;">(${p.category || 'General'})</small>
+                            <span>${escapeHtml(p.name)}</span> 
+                            <small style="color:var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;">(${escapeHtml(p.category || 'General')})</small>
                             ${taxBadge}
                             ${stockBadge}
                         </div>
                         <div style="color: var(--text-muted); margin-top: 5px; font-size: 0.75rem;">
-                            SKU / Barcode: <code style="background:var(--ink-faint); padding:2px 6px; border-radius:2px;">${p.barcode}</code> | Cost: ${format(p.buyingPrice)} | Retail: <strong style="color:var(--ink); font-size:0.85rem;">${format(p.price)}</strong>
+                            SKU / Barcode: <code style="background:var(--ink-faint); padding:2px 6px; border-radius:2px;">${escapeHtml(p.barcode)}</code> | Cost: ${format(p.buyingPrice)} | Retail: <strong style="color:var(--ink); font-size:0.85rem;">${format(p.price)}</strong>
                         </div>
                     </div>
                     <div style="display: flex; gap: 6px;">
@@ -12566,6 +12790,7 @@ exit
             try {
                 await fetch('/api/products', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         name: productData.name,
@@ -12901,7 +13126,8 @@ exit
                 try {
                     await fetch('/api/products/bulk-import', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({
                             items: parsedItems,
                             mode,
@@ -13102,13 +13328,13 @@ exit
                 return `
                     <tr style="border-bottom: 1px solid var(--border);">
                         <td style="padding: 5px 8px;">${statusLabel}</td>
-                        <td style="padding: 5px 8px; font-weight: 600; color: var(--ink);">${it.name}</td>
-                        <td style="padding: 5px 8px; font-family: monospace; color: var(--text-muted);">${it.barcode || 'Auto-SKU'}</td>
-                        <td style="padding: 5px 8px; color: var(--text-muted);">${it.category || 'General'}</td>
+                        <td style="padding: 5px 8px; font-weight: 600; color: var(--ink);">${escapeHtml(it.name)}</td>
+                        <td style="padding: 5px 8px; font-family: monospace; color: var(--text-muted);">${escapeHtml(it.barcode || 'Auto-SKU')}</td>
+                        <td style="padding: 5px 8px; color: var(--text-muted);">${escapeHtml(it.category || 'General')}</td>
                         <td style="padding: 5px 8px; text-align: right;">${format(it.buyingPrice)}</td>
                         <td style="padding: 5px 8px; text-align: right; font-weight: 600;">${format(it.price)}</td>
-                        <td style="padding: 5px 8px; text-align: right;">${it.qty}</td>
-                        <td style="padding: 5px 8px; text-align: right;">${it.taxRate}%</td>
+                        <td style="padding: 5px 8px; text-align: right;">${escapeHtml(it.qty)}</td>
+                        <td style="padding: 5px 8px; text-align: right;">${escapeHtml(it.taxRate)}%</td>
                     </tr>
                 `;
             }).join('');
@@ -13153,7 +13379,8 @@ exit
                 try {
                     await fetch('/api/products/bulk-import', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ items: state.products, mode: 'replace', stockMode: 'replace' })
                     });
                 } catch (e) {}
@@ -15224,9 +15451,8 @@ exit
                 let data = null;
                 try {
                     const res = await fetch('/api/security/test', {
-                        headers: {
-                            'X-POS-Role': 'admin'
-                        }
+                        credentials: 'same-origin',
+                        headers: getOrgHeaders()
                     });
                     if (res.ok) {
                         data = await res.json();
@@ -15313,13 +15539,13 @@ exit
                     grid.innerHTML = data.results.map(r => `
                         <div style="background: var(--card); border: 1px solid var(--border); border-left: 4px solid #10b981; border-radius: 6px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s ease;">
                             <div>
-                                <div style="font-weight: 700; font-size: 13px; color: var(--ink);">${r.name}</div>
-                                <div style="font-size: 11.5px; color: var(--text-muted);">${r.component} — ${r.description}</div>
+                                <div style="font-weight: 700; font-size: 13px; color: var(--ink);">${escapeHtml(r.name)}</div>
+                                <div style="font-size: 11.5px; color: var(--text-muted);">${escapeHtml(r.component)} — ${escapeHtml(r.description)}</div>
                                 <div style="font-size: 10.5px; font-family: monospace; color: #64748b; margin-top: 3px;">
-                                    <strong>Tested Payload:</strong> <span style="color: #ef4444;">${r.payload}</span>
+                                    <strong>Tested Payload:</strong> <span style="color: #ef4444;">${escapeHtml(r.payload)}</span>
                                 </div>
                             </div>
-                            <span style="font-size: 11px; font-weight: 800; color: #10b981; background: rgba(16, 185, 129, 0.15); padding: 4px 10px; border-radius: 4px; white-space: nowrap;">${r.status}</span>
+                            <span style="font-size: 11px; font-weight: 800; color: #10b981; background: rgba(16, 185, 129, 0.15); padding: 4px 10px; border-radius: 4px; white-space: nowrap;">${escapeHtml(r.status)}</span>
                         </div>
                     `).join('');
                 }
@@ -15347,9 +15573,9 @@ exit
             }
         }
 
-        // ===== INITIALIZATION (INSTANT NON-BLOCKING BOOT) =====
+        // ===== INITIALIZATION (INTRO-FIRST ZERO-JANK BOOT) =====
         (function initApp() {
-            // 1. Instant synchronous UI & security gate initialization (< 5ms)
+            // 1. Instant lightweight security gate setup (< 2ms, zero frame contention)
             ensureDefaultPrinterSettings();
             hardenInputsAgainstBrowserAutofill();
             populateSecurityUserDropdown();
@@ -15357,49 +15583,60 @@ exit
             updateHeaderActiveUser();
             updateHeaderOrgBadge();
 
-            // 2. Render only active visible views immediately
-            reindexProducts();
-            seedInvoicesIfEmpty();
-            renderCategoryFilters();
-            renderProductSidebar();
-            renderHoldSales();
-            renderCart();
-            updateNetworkStatus();
-            cleanupBaselineSales();
+            // 2. Defer catalog indexing, sidebar rendering, IndexedDB, and API fetches until intro finishes
+            let postIntroStarted = false;
+            const runPostIntroSetup = () => {
+                if (postIntroStarted) return;
+                postIntroStarted = true;
 
-            // 3. Defer background API hydration & hardware checks so first paint is never blocked
-            const runBackgroundHydration = async () => {
-                try {
-                    await loadOrganizations(true);
-                } catch (e) {}
-                try {
-                    await Promise.all([
-                        fetchProductsFromAPI(false),
-                        loadUsersFromBackend(false),
-                        idb.init()
-                    ]);
-                } catch (e) {}
-                autoReconnectHardwarePrinters();
+                reindexProducts();
+                seedInvoicesIfEmpty();
+                renderCategoryFilters();
+                renderProductSidebar();
+                renderHoldSales();
+                renderCart();
+                updateNetworkStatus();
+                cleanupBaselineSales();
+
+                const runBackgroundHydration = async () => {
+                    try {
+                        await loadOrganizations(true);
+                    } catch (e) {}
+                    try {
+                        const tasks = [idb.init()];
+                        if (state.isAuthenticated) {
+                            tasks.push(fetchProductsFromAPI(false), loadUsersFromBackend(false));
+                        }
+                        await Promise.all(tasks);
+                    } catch (e) {}
+                    autoReconnectHardwarePrinters();
+                };
+
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(() => runBackgroundHydration(), { timeout: 300 });
+                } else {
+                    setTimeout(runBackgroundHydration, 50);
+                }
+
+                if ('serviceWorker' in navigator) {
+                    const registerSw = () => {
+                        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+                            try { reg.update(); } catch (e) {}
+                        }).catch(() => {});
+                    };
+                    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+                        registerSw();
+                    } else {
+                        window.addEventListener('DOMContentLoaded', registerSw, { once: true });
+                    }
+                }
             };
 
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(() => runBackgroundHydration(), { timeout: 300 });
+            if (window.__posIntroActive) {
+                window.addEventListener('pos:intro-settled', runPostIntroSetup, { once: true });
+                setTimeout(runPostIntroSetup, 4200);
             } else {
-                setTimeout(runBackgroundHydration, 50);
-            }
-
-            // 4. Register Service Worker immediately so standalone app shell & assets are cached without waiting
-            if ('serviceWorker' in navigator) {
-                const registerSw = () => {
-                    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
-                        try { reg.update(); } catch (e) {}
-                    }).catch(() => {});
-                };
-                if (document.readyState === 'complete' || document.readyState === 'interactive') {
-                    registerSw();
-                } else {
-                    window.addEventListener('DOMContentLoaded', registerSw, { once: true });
-                }
+                runPostIntroSetup();
             }
         })();
     

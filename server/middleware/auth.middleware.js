@@ -12,27 +12,24 @@ const authService = require('../services/auth.service');
 function verifyToken(req, res, next) {
   try {
     const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1]; // "Bearer TOKEN"
+    let token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    if (!token && req.cookies && req.cookies.pos_auth_token) {
+      token = req.cookies.pos_auth_token;
+    }
 
     if (!token) {
-      // In demo mode or unauthenticated fallback, attach a mock admin user
-      req.user = { id: 'demo-user-1', email: 'admin@poketstar.com', role: 'admin', name: 'Demo Administrator' };
-      return next();
+      return res.status(401).json({ status: 'error', error: 'Authentication required' });
     }
 
     const decoded = authService.verifyToken(token);
     if (!decoded) {
-      // If token provided but invalid, still allow demo user in demo environment
-      req.user = { id: 'demo-user-1', email: 'admin@poketstar.com', role: 'admin', name: 'Demo Administrator' };
-      return next();
+      return res.status(401).json({ status: 'error', error: 'Invalid or expired authentication token' });
     }
 
     req.user = decoded;
     next();
   } catch (error) {
-    console.error('Token verification error:', error);
-    req.user = { id: 'demo-user-1', email: 'admin@poketstar.com', role: 'admin', name: 'Demo Administrator' };
-    next();
+    return res.status(401).json({ status: 'error', error: 'Authentication verification failed' });
   }
 }
 
